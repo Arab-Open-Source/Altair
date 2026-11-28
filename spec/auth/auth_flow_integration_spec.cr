@@ -96,7 +96,7 @@ describe "authentication flow over HTTP" do
     conn.exec(
       "CREATE TABLE auth_users (" \
       "id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT, " \
-      "password_digest TEXT)"
+      "password_digest TEXT, reset_password_token TEXT, reset_password_sent_at DATETIME)"
     )
   end
 

@@ -53,7 +53,9 @@ class Altair::Core::RequestHandler
     response = nil
     started = Time.instant
     begin
-      request = Altair::HTTP::Request.new(context.request, max_body_size: @app.config.max_body_size)
+      request = Altair::HTTP::Request.new(context.request,
+        max_body_size: @app.config.max_body_size,
+        max_upload_size: @app.config.max_upload_size)
       response = Altair::HTTP::Response.new(context.response)
       @chain.call(request, response)
     rescue exception

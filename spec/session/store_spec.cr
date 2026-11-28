@@ -61,6 +61,19 @@ describe Altair::Session::SignedCookieStore do
     cookie.path.should eq("/")
   end
 
+  it "clears the cookie with the same security attributes" do
+    store = Altair::Session::SignedCookieStore.new(secret, secure: true)
+    response = build_response
+    store.destroy(response)
+
+    cookie = session_cookie(response).not_nil!
+    cookie.http_only.should be_true
+    cookie.samesite.should eq(HTTP::Cookie::SameSite::Lax)
+    cookie.path.should eq("/")
+    cookie.secure.should be_true
+    cookie.expires.should_not be_nil
+  end
+
   it "exposes the configured secure flag" do
     Altair::Session::SignedCookieStore.new(secret, secure: true).secure?.should be_true
     Altair::Session::SignedCookieStore.new(secret).secure?.should be_false

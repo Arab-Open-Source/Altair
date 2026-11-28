@@ -297,6 +297,21 @@ describe Altair::HTTP::Request do
       upload.content.should eq("\x89PNG")
     end
 
+    it "rejects an uploaded file above max_upload_size" do
+      boundary = "AaB03x"
+      body = "--#{boundary}\r\n" \
+             "Content-Disposition: form-data; name=\"avatar\"; filename=\"big.bin\"\r\n" \
+             "Content-Type: application/octet-stream\r\n" \
+             "\r\n" \
+             "0123456789\r\n" \
+             "--#{boundary}--\r\n"
+      raw = HTTP::Request.new("POST", "/posts")
+      raw.headers["Content-Type"] = "multipart/form-data; boundary=#{boundary}"
+      raw.body = body
+      request = Altair::HTTP::Request.new(raw, max_upload_size: 5)
+      expect_raises(Altair::HTTP::PayloadTooLarge) { request.uploads }
+    end
+
     it "exposes an empty uploads bag for non-multipart requests" do
       raw = HTTP::Request.new("GET", "/")
       Altair::HTTP::Request.new(raw).uploads.should be_empty

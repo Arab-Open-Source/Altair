@@ -447,7 +447,8 @@ module PgContract
     )
     connection.exec(
       "CREATE TABLE auth_users (" \
-      "\"id\" INTEGER GENERATED ALWAYS AS IDENTITY, \"email\" TEXT NOT NULL, \"password_digest\" TEXT NOT NULL)"
+      "\"id\" INTEGER GENERATED ALWAYS AS IDENTITY, \"email\" TEXT NOT NULL, \"password_digest\" TEXT NOT NULL, " \
+      "\"reset_password_token\" TEXT, \"reset_password_sent_at\" TIMESTAMP)"
     )
   end
 end

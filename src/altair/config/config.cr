@@ -147,6 +147,10 @@ module Altair
     # ```
     property max_body_size : Int64? = 2_000_000
 
+    # The maximum size of one uploaded file in bytes. `nil` leaves the
+    # per-file size unbounded; the overall request body limit still applies.
+    property max_upload_size : Int64? = nil
+
     # The htmx version served by `javascript_include_tag :htmx`. `nil`
     # falls back to the framework's pinned default.
     property htmx_version : String? = nil

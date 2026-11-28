@@ -28,6 +28,7 @@ module Altair
       # token = Altair::Auth::JWT.sign({"sub" => user.id}, secret, expires_in: 1.hour)
       # ```
       def self.sign(claims : Hash(String, String), secret : String, *, expires_in : Time::Span? = nil) : String
+        raise ArgumentError.new("JWT secret must not be empty") if secret.empty?
         payload = claims.dup
         if expires_in && !payload.has_key?("exp")
           payload["exp"] = (Time.utc + expires_in).to_unix.to_s
@@ -42,9 +43,12 @@ module Altair
       # success or `nil` when the token is malformed, tampered, signed with
       # another secret or past its `exp`.
       def self.verify(token : String, secret : String) : Hash(String, String)?
-        return if token.empty?
+        return if token.empty? || secret.empty?
         segments = token.split('.')
         return unless segments.size == 3
+
+        header = decode_segment(segments[0])
+        return unless header && header["alg"]? == ALG
 
         signed = "#{segments[0]}.#{segments[1]}"
         expected = signature(secret, signed)
@@ -54,9 +58,9 @@ module Altair
         return unless claims
 
         if exp = claims["exp"]?
-          if seconds = exp.to_i64?
-            return if Time.utc >= Time.unix(seconds)
-          end
+          seconds = exp.to_i64?
+          return unless seconds
+          return if Time.utc >= Time.unix(seconds)
         end
         claims
       end

@@ -13,7 +13,7 @@ module Altair
   module CLI
     module Bundle
       # Bumped when the curated bundle layout or content changes incompatibly.
-      REVISION = 1
+      REVISION = 2
 
       # Relative paths used by the framework, the installers and projects.
       SOURCE_DIR    = "bundle"

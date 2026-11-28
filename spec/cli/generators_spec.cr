@@ -246,22 +246,28 @@ module Altair::CLI
           model.should contain("table :users")
           model.should contain("password_auth min_length: 8")
           model.should contain("validates_uniqueness_of :email")
+          model.should contain("issue_password_reset")
 
           migration = Dir.children("db/migrations").first
           migration.should contain("_create_users")
 
           File.read("src/app/controllers/sessions_controller.cr").should contain("authenticate_password")
           File.read("src/app/controllers/registrations_controller.cr").should contain("password_confirmation")
-          ["sessions/new.ecr", "registrations/new.ecr"].each do |view|
+          File.read("src/app/controllers/passwords_controller.cr").should contain("issue_password_reset")
+          ["sessions/new.ecr", "registrations/new.ecr", "passwords/new.ecr",
+           "passwords/sent.ecr", "passwords/edit.ecr"].each do |view|
             File.exists?(Path.new("src/app/views/#{view}")).should be_true
           end
+          File.read("src/app/views/sessions/new.ecr").should contain("_csrf")
+          File.read("src/app/views/passwords/edit.ecr").should contain("_method")
 
           routes = File.read("src/config/routes.cr")
-          ["/login", "/register", "/logout"].each { |path| routes.should contain(path) }
+          ["/login", "/register", "/logout", "/password/new", "/password/edit"].each { |path| routes.should contain(path) }
 
           schema = File.read("db/schema.cr")
           schema.should contain("users: {")
           schema.should contain("password_digest")
+          schema.should contain("reset_password_token")
         end
       end
 
@@ -277,6 +283,22 @@ module Altair::CLI
           Generators::Auth.new.generate
           File.read("db/schema.cr").should eq(before)
           File.read("src/config/routes.cr").scan(%(get "/login")).size.should eq(1)
+        end
+      end
+
+      it "enables CSRF protection on an existing application controller" do
+        in_tempdir do
+          Dir.mkdir_p("src/config")
+          Dir.mkdir_p("src/app/controllers")
+          File.write("src/config/routes.cr", "class Blog\n  routes do\n  end\nend\n")
+          File.write("src/app/controllers/application_controller.cr",
+            "abstract class ApplicationController < Altair::Controller\nend\n")
+          Dir.mkdir_p("db")
+          File.write("db/schema.cr", "class Altair::Record::Schema\n  META = {} of Symbol => Hash(Symbol, Hash(Symbol, String))\nend\nAltair::Record::Schema.define do |schema|\nend\n")
+
+          Generators::Auth.new.generate
+          File.read("src/app/controllers/application_controller.cr").should contain("protect_from_forgery")
+          File.read("src/app/views/passwords/new.ecr").should contain("_csrf")
         end
       end
     end
@@ -307,6 +329,7 @@ module Altair::CLI
         File.read("blog/.gitignore").should contain "/.env"
         File.exists?("blog/src/app/models/.gitkeep").should be_true
         File.exists?("blog/db/migrations/.gitkeep").should be_true
+        File.read("blog/src/app/controllers/application_controller.cr").should contain("protect_from_forgery")
         File.read("blog/db/schema.cr").should contain "META = {} of Symbol => Hash(Symbol, Hash(Symbol, String))"
         File.exists?("blog/db/seeds.cr").should be_true
         File.read("blog/db/seeds.cr").should contain "Altair::CLI::Project.seeds"
@@ -423,6 +446,7 @@ module Altair::CLI
         paths.should_not contain "assets/css/app.css"
         generator.generate
         File.exists?("api_blog/src/app/views").should be_false
+        File.read("api_blog/src/app/controllers/application_controller.cr").should_not contain("protect_from_forgery")
         docker = File.read("api_blog/Dockerfile")
         docker.should_not contain "assets:precompile"
         docker.should_not contain "COPY --from=builder /app/public"

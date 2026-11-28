@@ -205,6 +205,19 @@ describe "error pages" do
       end
     end
 
+    it "redacts password, token and secret parameters" do
+      with_error_pages_server(true) do |port|
+        response = HTTP::Client.get(
+          "http://127.0.0.1:#{port}/crashes?password=hunter2-unique&reset_token=reset9f3a-unique&api_key=key9f3a-unique"
+        )
+        response.status_code.should eq(500)
+        response.body.should contain("[FILTERED]")
+        response.body.should_not contain("hunter2-unique")
+        response.body.should_not contain("reset9f3a-unique")
+        response.body.should_not contain("key9f3a-unique")
+      end
+    end
+
     it "highlights the failing line in a source preview" do
       with_error_pages_server(true) do |port|
         response = HTTP::Client.get("http://127.0.0.1:#{port}/crashes")

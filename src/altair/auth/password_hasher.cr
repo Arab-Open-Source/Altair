@@ -28,8 +28,10 @@ module Altair
       # The format tag stored as the digest's first field.
       FORMAT = "pbkdf2-sha256"
 
-      # The default PBKDF2 iteration count for new digests.
-      DEFAULT_ITERATIONS = 100_000
+      # The default PBKDF2 iteration count for new digests. This follows the
+      # current OWASP recommendation for PBKDF2-HMAC-SHA256; existing
+      # digests keep working and are rehashed on the next successful login.
+      DEFAULT_ITERATIONS = 600_000
 
       # The random salt size in bytes.
       SALT_BYTES = 16
