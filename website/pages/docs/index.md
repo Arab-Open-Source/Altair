@@ -106,7 +106,7 @@ Everything lives here: install once, learn guide by guide, and keep the CLI refe
   </a>
   <a class="doc-card" href="/docs/benchmarks.html">
     <h3>Benchmarks</h3>
-    <p>Altair vs Express and Fiber under real HTTP load.</p>
+    <p>Altair vs Express, Fiber and a Ruby full-stack app under real HTTP load.</p>
   </a>
 </div>
 

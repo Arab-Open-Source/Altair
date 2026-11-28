@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://arab-open-source.github.io/Altair/sitemap.xml

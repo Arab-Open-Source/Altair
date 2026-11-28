@@ -17,6 +17,14 @@
   function currentTheme() {
     return document.documentElement.getAttribute("data-theme") || "light";
   }
+  function syncThemeButton() {
+    if (!themeToggle) return;
+    var dark = currentTheme() === "dark";
+    var label = dark ? "Switch to light theme" : "Switch to dark theme";
+    themeToggle.setAttribute("aria-label", label);
+    themeToggle.setAttribute("title", label);
+    themeToggle.setAttribute("aria-pressed", dark ? "true" : "false");
+  }
   if (themeToggle) {
     themeToggle.addEventListener("click", function () {
       var next = currentTheme() === "dark" ? "light" : "dark";
@@ -24,8 +32,10 @@
       try {
         localStorage.setItem("altair-theme", next);
       } catch (e) { /* private mode */ }
+      syncThemeButton();
     });
   }
+  syncThemeButton();
 
   /* ---------- Mobile navigation ---------- */
 
@@ -33,12 +43,16 @@
   var navScrim = document.getElementById("nav-scrim");
   function closeNav() {
     document.body.classList.remove("nav-open");
-    if (navToggle) navToggle.setAttribute("aria-expanded", "false");
+    if (navToggle) {
+      navToggle.setAttribute("aria-expanded", "false");
+      navToggle.setAttribute("aria-label", "Open navigation");
+    }
   }
   if (navToggle) {
     navToggle.addEventListener("click", function () {
       var open = document.body.classList.toggle("nav-open");
       navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      navToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
     });
   }
   if (navScrim) navScrim.addEventListener("click", closeNav);
@@ -48,7 +62,7 @@
       closeSearch();
     }
   });
-  document.querySelectorAll(".docs-sidebar a").forEach(function (link) {
+  document.querySelectorAll(".docs-sidebar a, .nav-links a, [data-nav-close]").forEach(function (link) {
     link.addEventListener("click", closeNav);
   });
 
@@ -64,8 +78,10 @@
 
   function openSearch() {
     if (!searchModal) return;
+    closeNav();
     lastFocused = document.activeElement;
     searchModal.hidden = false;
+    if (searchTrigger) searchTrigger.setAttribute("aria-expanded", "true");
     document.body.style.overflow = "hidden";
     loadIndex();
     window.requestAnimationFrame(function () {
@@ -78,8 +94,26 @@
   function closeSearch() {
     if (!searchModal || searchModal.hidden) return;
     searchModal.hidden = true;
+    if (searchTrigger) searchTrigger.setAttribute("aria-expanded", "false");
     document.body.style.overflow = "";
     if (lastFocused && lastFocused.focus) lastFocused.focus();
+  }
+
+  function trapSearchFocus(event) {
+    if (event.key !== "Tab" || !searchModal || searchModal.hidden) return;
+    var focusable = Array.prototype.slice
+      .call(searchModal.querySelectorAll('input, a[href], button:not([disabled])'))
+      .filter(function (el) { return el.offsetParent !== null; });
+    if (!focusable.length) return;
+    var first = focusable[0];
+    var last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   function indexUrl() {
@@ -154,7 +188,7 @@
         popular
           .map(function (entry) {
             return (
-              '<a class="search-hit" role="option" href="' + rootPrefix + entry.url + '">' +
+              '<a class="search-hit" role="option" aria-selected="false" href="' + rootPrefix + entry.url + '">' +
               '<div class="hit-title">' + escapeHtml(entry.title) + "</div>" +
               '<div class="hit-path">' + escapeHtml(entry.group) + "</div>" +
               "</a>"
@@ -186,7 +220,7 @@
       .map(function (r, i) {
         var excerpt = r.heading ? r.heading.text : r.entry.excerpt;
         return (
-          '<a class="search-hit' + (i === activeHit ? " is-active" : "") + '" role="option" href="' + hitUrl(r.entry, r.heading) + '">' +
+          '<a class="search-hit' + (i === activeHit ? " is-active" : "") + '" role="option" aria-selected="' + (i === activeHit ? "true" : "false") + '" href="' + hitUrl(r.entry, r.heading) + '">' +
           '<div class="hit-title">' + highlight(r.entry.title, q) + "</div>" +
           '<div class="hit-excerpt">' + highlight(excerpt || "", q) + "</div>" +
           '<div class="hit-path">' + escapeHtml(r.entry.group) + (r.heading ? " / " + escapeHtml(r.heading.text) : "") + "</div>" +
@@ -202,6 +236,7 @@
     activeHit = (activeHit + delta + hits.length) % hits.length;
     hits.forEach(function (hit, i) {
       hit.classList.toggle("is-active", i === activeHit);
+      hit.setAttribute("aria-selected", i === activeHit ? "true" : "false");
       if (i === activeHit) hit.scrollIntoView({ block: "nearest" });
     });
   }
@@ -219,6 +254,7 @@
       openSearch();
     }
   });
+  document.addEventListener("keydown", trapSearchFocus);
   if (searchModal) {
     searchModal.querySelectorAll("[data-search-close]").forEach(function (el) {
       el.addEventListener("click", closeSearch);
@@ -331,6 +367,7 @@
     button.className = "code-block__copy";
     button.textContent = "Copy";
     button.setAttribute("aria-label", "Copy code to clipboard");
+    button.setAttribute("aria-live", "polite");
     button.addEventListener("click", function () {
       copyText(text).then(
         function () {
@@ -409,16 +446,45 @@
   /* ---------- Terminal tabs on the homepage ---------- */
 
   document.querySelectorAll(".terminal").forEach(function (terminal) {
-    var tabs = terminal.querySelectorAll(".terminal-tabs button");
-    var panes = terminal.querySelectorAll(".terminal-body");
+    var tabs = Array.prototype.slice.call(terminal.querySelectorAll(".terminal-tabs button"));
+    var panes = Array.prototype.slice.call(terminal.querySelectorAll(".terminal-body"));
     if (!tabs.length || !panes.length) return;
     tabs.forEach(function (tab, i) {
+      var tabId = "terminal-tab-" + i;
+      var paneId = "terminal-pane-" + i;
+      tab.id = tabId;
+      tab.setAttribute("aria-controls", paneId);
+      if (panes[i]) {
+        panes[i].id = paneId;
+        panes[i].setAttribute("aria-labelledby", tabId);
+      }
       tab.addEventListener("click", function () {
-        tabs.forEach(function (t) { t.setAttribute("aria-selected", "false"); });
-        panes.forEach(function (p) { p.hidden = true; });
-        tab.setAttribute("aria-selected", "true");
-        if (panes[i]) panes[i].hidden = false;
+        selectTab(i);
+      });
+      tab.addEventListener("keydown", function (event) {
+        var next = null;
+        if (event.key === "ArrowRight") next = (i + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        if (next !== null) {
+          event.preventDefault();
+          tabs[next].focus();
+          selectTab(next);
+        }
       });
     });
+    function selectTab(index) {
+      tabs.forEach(function (t, i) {
+        var selected = i === index;
+        t.setAttribute("aria-selected", selected ? "true" : "false");
+        t.tabIndex = selected ? 0 : -1;
+        if (panes[i]) panes[i].hidden = !selected;
+      });
+    }
+    var initial = tabs.findIndex(function (tab) {
+      return tab.getAttribute("aria-selected") === "true";
+    });
+    selectTab(initial >= 0 ? initial : 0);
   });
 })();

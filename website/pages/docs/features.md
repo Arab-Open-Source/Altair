@@ -210,7 +210,7 @@ The 0.6.0 release closes out the security surface end to end:
   `altair g auth` adds the declaration to an existing controller
 - **Mail** — `Altair::Mail` with Test/File/SMTP adapters, AUTH PLAIN,
   `tls: :none|:starttls|:implicit` and CRLF header-injection rejection;
-  generated apps use SMTP env vars in production and `tmp/mail` in development
+  generated auth apps use SMTP env vars in production and `tmp/mail` in development
 - **Signed webhooks** — `Altair::Webhooks::Signature` (`t=<unix>,v1=<hmac>`
   over `timestamp.payload`) and `Verifier` with constant-time comparison,
   five-minute tolerance and in-memory replay protection; `verify!` raises a

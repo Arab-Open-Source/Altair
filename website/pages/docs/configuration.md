@@ -42,7 +42,7 @@ to `.env`, or inject values from your secret manager in production.
 | `PORT` | Port the server binds inside the container (`3000` by default) |
 | `HOST_PORT` | Host-side port published by Compose (`${HOST_PORT:-3000}:3000`) |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | PostgreSQL service credentials; `POSTGRES_PASSWORD` is required with no default |
-| `MAIL_FROM` | Default `From` address for mail sent by generated apps (`no-reply@example.com` if unset) |
+| `MAIL_FROM` | Default `From` address for mail sent by generated auth apps (`no-reply@example.com` if unset) |
 | `SMTP_HOST` / `SMTP_PORT` | SMTP server in production (`localhost:25` if unset) |
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | Optional SMTP credentials for AUTH PLAIN |
 | `SMTP_TLS` | `none`, `starttls` or `implicit` TLS for SMTP |
@@ -117,13 +117,13 @@ that secret with the same care and never sign with an empty one.
 
 ### Mail
 
-Generated projects configure [Altair::Mail](/docs/mail.html) at boot:
-development and test write `.eml` files into `tmp/mail` through
-`FileAdapter`, while production uses `SMTPAdapter` with the `MAIL_FROM`,
-`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_TLS`
-variables above. `TestAdapter` records messages in memory for specs. Headers
-reject CR/LF to block injection; message bodies and credentials are never
-logged.
+Projects generated with `altair g auth` configure
+[Altair::Mail](/docs/mail.html) at boot: development and test write `.eml`
+files into `tmp/mail` through `FileAdapter`, while production uses
+`SMTPAdapter` with the `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_TLS` variables above.
+`TestAdapter` records messages in memory for specs. Headers reject CR/LF to
+block injection; message bodies and credentials are never logged.
 
 ### Per-environment settings
 
@@ -142,8 +142,10 @@ or programmatically with `config.environment(name)`.
 
 `config.middleware` holds the stack run on every request before routing,
 each entry a factory proc. The default stack is logging, request-id
-assignment, rate limiting (pass-through by default), the default
-security headers, CORS and static files:
+assignment, rate limiting (pass-through by default), the default security
+headers, CORS, static files, automatic ETags and compression. The last two
+are pass-throughs until `config.conditional_get.enabled` or
+`config.compression.enabled` is set:
 
 ```crystal
 config.middleware = [
@@ -153,6 +155,8 @@ config.middleware = [
   ->(app : Altair::Application) : Altair::Middleware { Altair::Middleware::SecurityHeaders.new(app) },
   ->(app : Altair::Application) : Altair::Middleware { Altair::Middleware::Cors.new(app) },
   ->(app : Altair::Application) : Altair::Middleware { Altair::Middleware::Static.new(app) },
+  ->(app : Altair::Application) : Altair::Middleware { Altair::Middleware::ConditionalGet.new(app) },
+  ->(app : Altair::Application) : Altair::Middleware { Altair::Middleware::Compression.new(app) },
 ]
 ```
 

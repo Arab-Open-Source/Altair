@@ -1,7 +1,8 @@
 # Security
 
-The default middleware stack ships six layers, four of them security
-layers, safe-by-default and each overridable through `config`. On top of that
+The default middleware stack ships eight layers, four of them security
+layers, safe-by-default and each overridable through `config`. Conditional
+GET and compression ride along as pass-throughs until enabled. On top of that
 sit signed-cookie sessions, CSRF protection, hardened password storage, strict
 JWT verification and opt-in signed webhooks. A generated project is hardened
 without writing a line of it yourself.
@@ -182,6 +183,8 @@ The default `config.middleware` runs, in order:
 | `SecurityHeaders` | Stamp safe-by-default response headers |
 | `Cors` | Opt-in cross-origin support with `Vary: Origin` (pass-through by default) |
 | `Static` | Serve `public/` files as-is |
+| `ConditionalGet` | Automatic ETag plus `304` for matching `If-None-Match` (off by default) |
+| `Compression` | gzip/deflate negotiation with `Vary: Accept-Encoding` (off by default) |
 
 See [Configuration](/docs/configuration.html) for building your own stack.
 For signed deliveries from other services, see [Webhooks](/docs/webhooks.html).

@@ -4,25 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Altair is a batteries-included web framework for Crystal: routing, controllers, views, an ORM, generators and a CLI.">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#152033" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0e1624" media="(prefers-color-scheme: dark)">
-  <meta property="og:type" content="article">
+  <meta property="og:type" content="website">
   <meta property="og:site_name" content="Altair">
   <meta property="og:title" content="Altair — batteries-included web framework for Crystal">
   <meta property="og:description" content="Altair is a batteries-included web framework for Crystal: routing, controllers, views, an ORM, generators and a CLI.">
-  <meta property="og:image" content="assets/img/logo.png">
+  <meta property="og:image" content="https://arab-open-source.github.io/Altair/assets/img/logo.png">
+  <meta property="og:image:alt" content="Altair logo">
+  <meta property="og:url" content="https://arab-open-source.github.io/Altair/">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Altair — batteries-included web framework for Crystal">
   <meta name="twitter:description" content="Altair is a batteries-included web framework for Crystal: routing, controllers, views, an ORM, generators and a CLI.">
+  <meta name="twitter:image" content="https://arab-open-source.github.io/Altair/assets/img/logo.png">
   <link rel="canonical" href="https://arab-open-source.github.io/Altair/">
   <title>Altair — batteries-included web framework for Crystal</title>
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/main.css">
-  <link rel="stylesheet" href="assets/css/docs.css">
-  <link rel="stylesheet" href="assets/css/highlight.css">
+  <link rel="stylesheet" href="assets/css/main.css?v=1388480015">
+  <link rel="stylesheet" href="assets/css/docs.css?v=1388480015">
+  <link rel="stylesheet" href="assets/css/highlight.css?v=1388480015">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     (function () {
@@ -34,7 +38,7 @@
     })();
   </script>
 </head>
-<body>
+<body class="has-site-nav">
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="site-header">
     <nav class="site-nav" aria-label="Main">
@@ -42,7 +46,7 @@
         <img class="brand-logo" src="assets/img/logo.png" alt="Altair logo" width="30" height="30">
         Altair
       </a>
-      <div class="nav-links">
+      <div class="nav-links" id="site-nav-links">
         <a href="index.html" class="is-active" aria-current="page">Home</a>
         <a href="docs/">Docs</a>
         <a href="docs/routing.html">Guides</a>
@@ -52,16 +56,16 @@
         <a href="https://github.com/Arab-Open-Source/Altair" rel="noopener">GitHub</a>
       </div>
       <div class="nav-actions">
-        <button type="button" class="search-trigger" id="search-trigger" aria-haspopup="dialog" aria-label="Search documentation">
+        <button type="button" class="search-trigger" id="search-trigger" aria-haspopup="dialog" aria-expanded="false">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <span class="search-label">Search</span>
-          <kbd>Ctrl K</kbd>
+          <kbd aria-hidden="true">Ctrl K</kbd>
         </button>
         <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
           <svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
           <svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
-        <button type="button" class="icon-btn nav-toggle" id="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="docs-sidebar">
+        <button type="button" class="icon-btn nav-toggle" id="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav-links docs-sidebar">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
       </div>
@@ -112,7 +116,9 @@
 <span class="line"><span class="comment"># open http://localhost:3000 — posts persist across restarts</span></span>
     </div>
   </div>
-</div><div class="content-narrow"><h2>One framework, the whole stack</h2>
+</div><div class="section-head">
+<p class="kicker">The stack</p>
+<h2>One framework, the whole stack</h2>
 <p>Everything a web app needs ships together and agrees on conventions — typed at compile time, so renames break the build instead of the page.</p>
 </div><div class="bento">
   <div class="bento-card featured span-4">
@@ -154,13 +160,13 @@
   <div class="bento-card span-2 accent-top">
     <span class="bento-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg></span>
     <h3><a href="docs/deployment.html">Production ready</a></h3>
-    <p>Generated Docker and Compose files, a non-root runtime, a <code>/health</code> check, explicit migrations and env-driven SMTP mail.</p>
+    <p>Generated Docker and Compose files, a non-root runtime, a <code>/health</code> check, explicit migrations and env-driven SMTP mail for generated auth.</p>
   </div>
-</div><div class="content-narrow"><div class="section-head">
+</div><div class="section-head">
 <p class="kicker">Performance</p>
 <h2>Measured under real load</h2>
 <p>A public k6 harness compares Altair with Express, Fiber and a Ruby full-stack MVC app on identical PostgreSQL-backed CRUD endpoints — 100 virtual users for 60 seconds at an identical connection budget.</p>
-</div></div><div class="bench-strip">
+</div><div class="bench-strip">
   <div class="bench-card highlight">
     <div class="bench-head"><img class="bench-logo" src="assets/img/logos/crystal.svg" alt="Crystal"><span class="bench-name">Altair</span></div>
     <p class="workload">Write &middot; POST /items</p>
@@ -178,8 +184,7 @@
     <p class="figure">100 <small>VUs &middot; 60s</small></p>
     <p class="note"><a href="docs/benchmarks.html">Full report</a> — plus the official gcry collector: one flag removes Boehm's tail spikes.</p>
   </div>
-</div><div class="content-narrow">
-  <div class="vs-wrap">
+</div><div class="vs-wrap">
   <table class="vs-table">
     <thead>
       <tr><th>Framework</th><th>Write req/s</th><th>Write p99</th><th>Write max</th><th>Read req/s</th><th>Read p99</th></tr>
@@ -192,13 +197,11 @@
     </tbody>
   </table>
   </div>
-  <p class="vs-caption">100 virtual users, 60 seconds, one 20-connection / 6-worker budget for every framework. Altair holds second place on throughput with the best write tail of all four arms; the closest architectural peer — the Ruby full-stack arm — trails 6.3x on writes and 4.6x on reads.</p>
-</div><div class="content-narrow">
-<div class="section-head">
+  <p class="vs-caption">100 virtual users, 60 seconds, one 20-connection / 6-worker budget for every framework. Altair holds second place on throughput with the best write tail of all four arms; the closest architectural peer — the Ruby full-stack arm — trails 6.3x on writes and 4.6x on reads.</p><div class="section-head">
 <p class="kicker">Start here</p>
 <h2>Documentation</h2>
 <p>Install once, scaffold in seconds, and learn the framework guide by guide.</p>
-</div></div><div class="doc-cards">
+</div><div class="doc-cards">
   <a class="doc-card" href="docs/install.html">
     <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Install</h3>
     <p>One-command setup on Linux, macOS and Windows with checksum verification.</p>
@@ -229,7 +232,7 @@
         <p class="footer-tagline">Batteries-included web framework for Crystal. Routing, controllers, views, an ORM, generators and a CLI — with sane defaults.</p>
       </div>
       <nav class="footer-col" aria-label="Getting started">
-        <h5>Start</h5>
+        <h2 class="footer-heading">Start</h2>
         <ul>
           <li><a href="docs/install.html">Install</a></li>
           <li><a href="docs/usage.html">Usage</a></li>
@@ -237,7 +240,7 @@
         </ul>
       </nav>
       <nav class="footer-col" aria-label="Guides">
-        <h5>Guides</h5>
+        <h2 class="footer-heading">Guides</h2>
         <ul>
           <li><a href="docs/routing.html">Routing</a></li>
           <li><a href="docs/record.html">Record (ORM)</a></li>
@@ -251,7 +254,7 @@
         </ul>
       </nav>
       <nav class="footer-col" aria-label="Project">
-        <h5>Project</h5>
+        <h2 class="footer-heading">Project</h2>
         <ul>
           <li><a href="https://github.com/Arab-Open-Source/Altair" rel="noopener">Source</a></li>
           <li><a href="https://github.com/Arab-Open-Source/Altair/releases" rel="noopener">Releases</a></li>
@@ -262,7 +265,7 @@
       </nav>
     </div>
     <div class="footer-bottom">
-      <span>Altair — the web framework for Crystal. MIT licensed.</span>
+      <span>Altair — the web framework for Crystal. <a href="https://github.com/Arab-Open-Source/Altair/blob/main/LICENSE" rel="noopener">MIT licensed</a>.</span>
     </div>
   </footer>
 
@@ -272,13 +275,16 @@
       <div class="search-input-row">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input type="search" id="search-input" placeholder="Search guides, references, commands..." autocomplete="off" spellcheck="false" aria-label="Search documentation" aria-controls="search-results" aria-expanded="false">
-        <kbd>esc</kbd>
+        <kbd aria-hidden="true">esc</kbd>
+        <button type="button" class="search-close" data-search-close aria-label="Close search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
       <div class="search-hint">Navigate with arrow keys, Enter to open.</div>
     </div>
   </div>
 
-  <script src="assets/js/docs.js" defer></script>
+  <script src="assets/js/docs.js?v=1388480015" defer></script>
 </body>
 </html>

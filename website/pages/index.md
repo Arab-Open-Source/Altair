@@ -41,12 +41,10 @@
   </div>
 </div>
 
-<div class="content-narrow">
-
-## One framework, the whole stack
-
-Everything a web app needs ships together and agrees on conventions — typed at compile time, so renames break the build instead of the page.
-
+<div class="section-head">
+<p class="kicker">The stack</p>
+<h2>One framework, the whole stack</h2>
+<p>Everything a web app needs ships together and agrees on conventions — typed at compile time, so renames break the build instead of the page.</p>
 </div>
 
 <div class="bento">
@@ -89,18 +87,14 @@ Everything a web app needs ships together and agrees on conventions — typed at
   <div class="bento-card span-2 accent-top">
     <span class="bento-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg></span>
     <h3><a href="/docs/deployment.html">Production ready</a></h3>
-    <p>Generated Docker and Compose files, a non-root runtime, a <code>/health</code> check, explicit migrations and env-driven SMTP mail.</p>
+    <p>Generated Docker and Compose files, a non-root runtime, a <code>/health</code> check, explicit migrations and env-driven SMTP mail for generated auth.</p>
   </div>
 </div>
-
-<div class="content-narrow">
 
 <div class="section-head">
 <p class="kicker">Performance</p>
 <h2>Measured under real load</h2>
 <p>A public k6 harness compares Altair with Express, Fiber and a Ruby full-stack MVC app on identical PostgreSQL-backed CRUD endpoints — 100 virtual users for 60 seconds at an identical connection budget.</p>
-</div>
-
 </div>
 
 <div class="bench-strip">
@@ -123,8 +117,7 @@ Everything a web app needs ships together and agrees on conventions — typed at
   </div>
 </div>
 
-<div class="content-narrow">
-  <div class="vs-wrap">
+<div class="vs-wrap">
   <table class="vs-table">
     <thead>
       <tr><th>Framework</th><th>Write req/s</th><th>Write p99</th><th>Write max</th><th>Read req/s</th><th>Read p99</th></tr>
@@ -138,15 +131,11 @@ Everything a web app needs ships together and agrees on conventions — typed at
   </table>
   </div>
   <p class="vs-caption">100 virtual users, 60 seconds, one 20-connection / 6-worker budget for every framework. Altair holds second place on throughput with the best write tail of all four arms; the closest architectural peer — the Ruby full-stack arm — trails 6.3x on writes and 4.6x on reads.</p>
-</div>
 
-<div class="content-narrow">
 <div class="section-head">
 <p class="kicker">Start here</p>
 <h2>Documentation</h2>
 <p>Install once, scaffold in seconds, and learn the framework guide by guide.</p>
-</div>
-
 </div>
 
 <div class="doc-cards">
