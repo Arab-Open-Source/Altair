@@ -1,4 +1,5 @@
-import { readFileSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs";
+import { readFileSync, readdirSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { marked } from "marked";
 import hljs from "highlight.js";
@@ -7,6 +8,26 @@ const root = new URL(".", import.meta.url).pathname;
 const layout = readFileSync(join(root, "templates", "layout.html"), "utf8");
 const SITE_URL = "https://arab-open-source.github.io/Altair";
 const EDIT_BASE = "https://github.com/Arab-Open-Source/Altair/blob/main/website/pages";
+
+function markdownSources(dir) {
+  const out = [];
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const relative = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...markdownSources(relative));
+    else if (entry.name.endsWith(".md")) out.push(relative);
+  }
+  return out.sort();
+}
+
+const assetHash = createHash("sha256")
+  .update(readFileSync(join(root, "assets/css/main.css")))
+  .update(readFileSync(join(root, "assets/css/docs.css")))
+  .update(readFileSync(join(root, "assets/js/docs.js")));
+const assetVersion = assetHash.copy().digest("hex").slice(0, 10);
+for (const source of ["templates/layout.html", ...markdownSources("pages")]) {
+  assetHash.update(readFileSync(join(root, source)));
+}
+const buildId = assetHash.digest("hex").slice(0, 10);
 
 const meta = {
   "index": { title: "Altair — batteries-included web framework for Crystal", description: "Altair is a batteries-included web framework for Crystal: routing, controllers, views, an ORM, generators and a CLI." },
@@ -33,6 +54,7 @@ const meta = {
   "docs/read_replicas": { title: "Read replicas — Altair", description: "Experimental read-replica routing in Altair: routing rules, sticky reads, failover, on_primary and per-target metrics." },
   "docs/observability": { title: "Observability — Altair", description: "Altair /health and /metrics endpoints, Prometheus request and database metrics, structured logs and request ids." },
   "docs/docs_and_examples": { title: "Offline docs and examples — Altair", description: "Use altair docs and altair examples offline from the curated bundle, with --open, --refresh and --with-examples." },
+  "404": { title: "Page not found — Altair", description: "The requested page does not exist. Browse the Altair documentation or search the guides." },
 };
 
 // Sidebar navigation, grouped. Order here is also the reading order for the
@@ -100,6 +122,7 @@ const flatOrder = docsNav.flatMap((group) => group.pages.map((p) => p.page));
 
 function renderSidebar(current) {
   let out = '<nav class="docs-sidebar" id="docs-sidebar" aria-label="Docs">';
+  out += '<div class="sidebar-mobile-head"><span>Documentation</span><button type="button" class="icon-btn sidebar-close" data-nav-close aria-label="Close navigation"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>';
   for (const group of docsNav) {
     out += `<h4>${group.heading}</h4><ul>`;
     for (const page of group.pages) {
@@ -234,8 +257,10 @@ function activeTokens(page) {
 
 function render(page) {
   const source = readFileSync(join(root, "pages", `${page}.md`), "utf8");
-  const rootPrefix = page === "index" ? "" : "../";
+  const rootPrefix = page === "index" || page === "404" ? "" : "../";
   const canonical = page === "index" ? `${SITE_URL}/` : `${SITE_URL}/${page}.html`;
+  const ogImage = `${SITE_URL}/assets/img/logo.png`;
+  const bodyClass = page.startsWith("docs/") ? "has-docs-nav" : "has-site-nav";
   const renderer = new marked.Renderer();
   const link = renderer.link.bind(renderer);
   renderer.link = (href, title, text) =>
@@ -272,7 +297,8 @@ function render(page) {
   const body = marked.parse(source, { renderer })
     .replaceAll('href="/', `href="${rootPrefix}`)
     .replaceAll('src="/', `src="${rootPrefix}`)
-    .replaceAll("{{root}}", rootPrefix);
+    .replaceAll("{{root}}", rootPrefix)
+    .replace(/<table>([\s\S]*?)<\/table>/g, '<div class="table-wrap"><table>$1</table></div>');
   const m = meta[page];
 
   // Non-docs pages (the homepage) render the content directly.
@@ -300,9 +326,16 @@ function render(page) {
   return layout
     .replaceAll("{{home}}", rootPrefix ? rootPrefix : "index.html")
     .replaceAll("{{root}}", rootPrefix)
+    .replaceAll("{{body_class}}", bodyClass)
     .replaceAll("{{title}}", m.title)
     .replaceAll("{{canonical}}", canonical)
     .replaceAll("{{description}}", m.description)
+    .replace("  {{robots}}\n", page === "404" ? '  <meta name="robots" content="noindex">\n' : "")
+    .replaceAll("{{og_image}}", ogImage)
+    .replaceAll("{{og_url}}", canonical)
+    .replaceAll("{{og_type}}", page.startsWith("docs/") ? "article" : "website")
+    .replaceAll("{{asset_version}}", assetVersion)
+    .replaceAll("{{build_id}}", buildId)
     .replaceAll("{{docs_layout}}", docsLayout)
     .replaceAll("{{home_active}}", tokens.home_active)
     .replaceAll("{{docs_active}}", tokens.docs_active)
@@ -352,6 +385,25 @@ writeFileSync(join(root, "assets", "search-index.json"), JSON.stringify(searchIn
 for (const page of pages) {
   writeFileSync(join(root, "docs", `${page}.html`), render(`docs/${page}`));
 }
+writeFileSync(join(root, "404.html"), render("404"));
+
+// Sitemap and robots: the pages that exist, on the published origin.
+const sitemapPaths = ["index", ...pages.map((page) => `docs/${page}`)];
+const sitemapUrls = sitemapPaths.map((page) =>
+  page === "index" ? `${SITE_URL}/` : `${SITE_URL}/${page}.html`
+);
+const sitemap = [
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ...sitemapUrls.map((url) => `  <url><loc>${url}</loc></url>`),
+  "</urlset>",
+  "",
+].join("\n");
+writeFileSync(join(root, "sitemap.xml"), sitemap);
+writeFileSync(
+  join(root, "robots.txt"),
+  `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
+);
 
 // Copy highlight.js theme for syntax highlighting
 try {
@@ -361,4 +413,4 @@ try {
   console.warn("Could not copy highlight.js theme:", e.message);
 }
 
-console.log(`Built website/: index.html + docs/{${pages.join(",")}}.html`);
+console.log(`Built website/: index.html, 404.html + docs/{${pages.join(",")}}.html`);

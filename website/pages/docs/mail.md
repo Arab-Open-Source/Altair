@@ -27,9 +27,9 @@ form cannot inject extra headers into the message.
 
 - `TestAdapter` records messages in memory — inspect `sent`, `last`, and call
   `clear` between examples.
-- `FileAdapter` writes `.eml` files under a directory. Generated projects use
-  `tmp/mail` in development, so you can read the message without a mail
-  server.
+- `FileAdapter` writes `.eml` files under a directory. Projects generated with
+  `altair g auth` use `tmp/mail` in development, so you can read the message
+  without a mail server.
 - `SMTPAdapter` speaks plain SMTP, STARTTLS (`tls: :starttls`) or implicit TLS
   (`tls: :implicit`), with optional AUTH PLAIN when a username and password
   are supplied. TLS verifies the server certificate against the configured

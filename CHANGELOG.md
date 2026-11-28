@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Website: rebuilt for v0.6.0 with corrected middleware and mail facts, a
+  404 page, sitemap/robots, content-hashed assets, a mobile navigation
+  drawer, keyboard-accessible tabs and search, and WCAG contrast fixes.
+
 ### Fixed
 
 - Release binaries are built on native runners: Linux ARM64 on

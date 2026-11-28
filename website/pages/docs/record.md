@@ -489,6 +489,29 @@ Post.transaction do
 end
 ```
 
+## Concurrency
+
+`Relation#lock` adds `SELECT ... FOR UPDATE` on supporting adapters, so a
+read-modify-write cannot interleave with another transaction:
+
+```crystal
+Post.transaction do
+  post = Post.where(slug: slug).lock.first
+  post.update(views: post.views + 1)
+end
+```
+
+`Model#upsert` closes the check-then-insert race in one statement; the
+conflict target must name a unique column:
+
+```crystal
+post = Post.new(slug: "intro", title: "Hello")
+post.upsert(conflict_target: [:slug])
+post.id # set from the inserted or updated row
+```
+
+Both raise at call time when the adapter does not support the feature.
+
 ## Adapters
 
 SQLite3 ships in the framework; PostgreSQL is enabled by requiring the
