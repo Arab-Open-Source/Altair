@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-28
+
 ### Added
 
 - **Generated Docker/Compose deployment** — `altair new` writes a multi-stage
@@ -32,6 +34,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   builder, and tests restart and volume persistence. CI and release
   workflows run the same smoke; `scripts/check_examples.sh` compiles the
   bundled starters against a generated project.
+- **Mail delivery** — `Altair::Mail` with test, file and SMTP adapters,
+  multipart messages, header-injection guards, AUTH PLAIN and optional
+  STARTTLS/implicit TLS. Generated auth projects configure SMTP from the
+  environment in production and write `.eml` files during development.
+- **Webhook verification** — `Altair::Webhooks::Signature` and
+  `Verifier` with constant-time HMAC checks, timestamp tolerance,
+  one-shot replay protection and a generic failure error.
+- **Password reset** — `altair g auth` now generates reset tokens, a
+  `PasswordsController`, request/confirmation views, mail delivery and the
+  `/password/new` and `/password/edit` routes. Tokens are stored as
+  SHA-256 digests, expire after 30 minutes and are consumed once.
+
+### Changed
+
+- Generated non-API applications enable `protect_from_forgery` in
+  `ApplicationController`; generated auth forms carry the CSRF token.
+- New password digests use 600,000 PBKDF2-HMAC-SHA256 iterations, and the
+  generated login rehashes older digests on success.
+- JWT verification now requires an HS256 `alg` header and a non-empty
+  secret, and rejects non-numeric expiry claims.
+- CORS adds `Vary: Origin` for origin-specific responses.
+- `config.max_upload_size` can cap each multipart file in addition to the
+  whole-request `max_body_size` limit.
 
 ### Fixed
 
@@ -39,6 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in the image beside the compiled launcher, while SQLite database files are
   mounted at `/app/db/data`; a rebuilt image can therefore apply new
   migrations without hiding the filenames the runner needs.
+- Session deletion cookies carry the same `HttpOnly`, `SameSite`, path and
+  `Secure` attributes as the session cookie.
+- Development error pages redact password, token, secret and API-key
+  parameters in addition to sensitive headers.
 
 ## [0.5.0] - 2026-11-27
 

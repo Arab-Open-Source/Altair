@@ -47,4 +47,22 @@ describe Altair::Auth::JWT do
     token = Altair::Auth::JWT.sign({"sub" => "7", "exp" => (Time.utc - 1.hour).to_unix.to_s}, secret)
     Altair::Auth::JWT.verify(token, secret).should be_nil
   end
+
+  it "rejects a non-numeric exp claim" do
+    token = Altair::Auth::JWT.sign({"sub" => "7", "exp" => "soon"}, secret)
+    Altair::Auth::JWT.verify(token, secret).should be_nil
+  end
+
+  it "rejects tokens whose header does not declare HS256" do
+    header = Base64.urlsafe_encode({"alg" => "none", "typ" => "JWT"}.to_json, padding: false)
+    payload = Base64.urlsafe_encode({"sub" => "7"}.to_json, padding: false)
+    Altair::Auth::JWT.verify("#{header}.#{payload}.", secret).should be_nil
+  end
+
+  it "refuses to sign or verify with an empty secret" do
+    expect_raises(ArgumentError, /empty/) do
+      Altair::Auth::JWT.sign({"sub" => "7"}, "")
+    end
+    Altair::Auth::JWT.verify("a.b.c", "").should be_nil
+  end
 end

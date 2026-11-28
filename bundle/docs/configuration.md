@@ -13,11 +13,18 @@ Important deployment variables (never commit real values):
 | `ALTAIR_ENV` | `development`, `test` or `production` |
 | `PORT` | Listener port, default 3000 |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Compose database credentials |
+| `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS` | Password-reset mail delivery |
 
 Application settings live on `config`, for example `config.port`,
 `config.observability`, `config.db_max_pool_size` and `config.cors.origins`.
 Generated projects enable observability so `/health` and `/metrics` are
 available in every environment.
+
+`config.max_body_size` caps the whole request body (2 MB by default);
+`config.max_upload_size` optionally caps one multipart file. `config.mail`
+is not a config property; generated applications configure `Altair::Mail`
+directly in `src/config/application.cr`. See `altair docs mail` and
+`altair docs webhooks`.
 
 ## Read replicas
 

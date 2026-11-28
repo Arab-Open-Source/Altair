@@ -49,7 +49,17 @@ describe Altair::Middleware::Cors do
       response = cors_response
       cors_middleware.call(cors_request("GET"), response, -> { ran = true })
       response.headers["Access-Control-Allow-Origin"].should eq("https://app.example.com")
+      response.headers["Vary"].should eq("Origin")
       ran.should be_true
+    end
+  end
+
+  it "adds Origin to an existing Vary header instead of replacing it" do
+    with_cors(["https://app.example.com"]) do
+      response = cors_response
+      response.headers["Vary"] = "Accept-Encoding"
+      cors_middleware.call(cors_request("GET"), response, -> { })
+      response.headers["Vary"].should eq("Accept-Encoding, Origin")
     end
   end
 
@@ -73,6 +83,7 @@ describe Altair::Middleware::Cors do
       response.headers["Access-Control-Allow-Origin"].should eq("https://app.example.com")
       response.headers["Access-Control-Allow-Methods"].should contain("GET")
       response.headers["Access-Control-Allow-Headers"].should contain("Content-Type")
+      response.headers["Vary"].should eq("Origin")
       response.status.should eq(::HTTP::Status::NO_CONTENT)
       ran.should be_false
     end
@@ -97,6 +108,7 @@ describe Altair::Middleware::Cors do
       response = cors_response
       cors_middleware.call(cors_request("GET", "https://any.example.com"), response, -> { })
       response.headers["Access-Control-Allow-Origin"].should eq("*")
+      response.headers["Vary"]?.should be_nil
     end
   end
 

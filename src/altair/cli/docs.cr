@@ -26,6 +26,9 @@ module Altair
         "read_replicas"     => "read_replicas",
         "docs_and_examples" => "docs_and_examples",
         "troubleshooting"   => "install",
+        "security"          => "security",
+        "mail"              => "mail",
+        "webhooks"          => "webhooks",
       }
 
       # Reference topics available from the CLI itself, used only when no
@@ -34,7 +37,7 @@ module Altair
         getting_started cli configuration routing controllers views record
         auth jobs assets testing deployment observability read_replicas
         docs_and_examples middleware cache storage cable redis gotchas
-        troubleshooting
+        troubleshooting security mail webhooks
       ]
 
       # Runs `altair docs`. Returns a process exit code.

@@ -25,6 +25,7 @@ class Altair::Middleware::Cors < Altair::Middleware
       answer_preflight(request, origin, response)
     else
       response.headers["Access-Control-Allow-Origin"] = cors.allow_origin_header(origin)
+      vary_origin(response, cors)
       response.headers["Access-Control-Allow-Credentials"] = "true" if cors.credentials?
       chain.call
     end
@@ -35,6 +36,7 @@ class Altair::Middleware::Cors < Altair::Middleware
   private def answer_preflight(request : Altair::HTTP::Request, origin : String, response : Altair::HTTP::Response) : Nil
     cors = app.config.cors
     response.headers["Access-Control-Allow-Origin"] = cors.allow_origin_header(origin)
+    vary_origin(response, cors)
     response.headers["Access-Control-Allow-Methods"] = cors.methods
     response.headers["Access-Control-Allow-Headers"] = cors.allow_headers(request.headers["Access-Control-Request-Headers"]?)
     response.headers["Access-Control-Allow-Credentials"] = "true" if cors.credentials?
@@ -42,5 +44,14 @@ class Altair::Middleware::Cors < Altair::Middleware
       response.headers["Access-Control-Max-Age"] = max_age.to_s
     end
     response.head(::HTTP::Status::NO_CONTENT)
+  end
+
+  # Caches must keep origin-specific responses separate. A wildcard without
+  # credentials is the same for every origin, so it does not vary.
+  private def vary_origin(response : Altair::HTTP::Response, cors : Altair::Config::Cors) : Nil
+    return if cors.origins.includes?("*") && !cors.credentials?
+    existing = response.headers["Vary"]?
+    return if existing.try(&.split(",").any? { |value| value.strip.downcase == "origin" })
+    response.headers["Vary"] = existing ? "#{existing}, Origin" : "Origin"
   end
 end

@@ -42,6 +42,10 @@ to `.env`, or inject values from your secret manager in production.
 | `PORT` | Port the server binds inside the container (`3000` by default) |
 | `HOST_PORT` | Host-side port published by Compose (`${HOST_PORT:-3000}:3000`) |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | PostgreSQL service credentials; `POSTGRES_PASSWORD` is required with no default |
+| `MAIL_FROM` | Default `From` address for mail sent by generated apps (`no-reply@example.com` if unset) |
+| `SMTP_HOST` / `SMTP_PORT` | SMTP server in production (`localhost:25` if unset) |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | Optional SMTP credentials for AUTH PLAIN |
+| `SMTP_TLS` | `none`, `starttls` or `implicit` TLS for SMTP |
 
 See the [Deployment guide](/docs/deployment.html) for the build → migrate →
 up → health sequence and volume details.
@@ -99,8 +103,27 @@ class Blog < Altair::Application
 
   config.login_path = "/login"
   config.max_body_size = 10.megabytes
+  config.max_upload_size = 5.megabytes   # each multipart file
 end
 ```
+
+`max_body_size` caps the whole request before parsing; `max_upload_size` caps
+each multipart file separately (see [Uploads](/docs/uploads.html)).
+
+Always set a real `SECRET_KEY_BASE` in production: it signs session cookies,
+CSRF tokens and JWTs alike. Generate one with `openssl rand -hex 64` and keep
+it out of source control. `Altair::Auth::JWT` accepts HS256 only, so rotate
+that secret with the same care and never sign with an empty one.
+
+### Mail
+
+Generated projects configure [Altair::Mail](/docs/mail.html) at boot:
+development and test write `.eml` files into `tmp/mail` through
+`FileAdapter`, while production uses `SMTPAdapter` with the `MAIL_FROM`,
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_TLS`
+variables above. `TestAdapter` records messages in memory for specs. Headers
+reject CR/LF to block injection; message bodies and credentials are never
+logged.
 
 ### Per-environment settings
 
@@ -170,7 +193,8 @@ A selection of the settings available:
 | `session_expiry` | `nil` | Cookie lifetime; `nil` = browser session |
 | `session_cookie_secure` | on in production | The cookie's `Secure` attribute |
 | `login_path` | `/login` | Where `require_login` redirects |
-| `max_body_size` | `2 MB` | Request body limit (raise it for uploads) |
+| `max_body_size` | `2 MB` | Request body limit, applied before parsing |
+| `max_upload_size` | `nil` (unlimited) | Per-file limit for multipart uploads |
 | `db_url` | `nil` | The database connection URL (`ENV["DATABASE_URL"]` wins) |
 | `db_replica_url` / `replica_url` | `nil` | Optional read-replica connection URL; clean SELECTs route there (experimental, see [Read replicas](/docs/read_replicas.html)) |
 | `db_*_pool_size` | warm defaults | Connection pool tuning |

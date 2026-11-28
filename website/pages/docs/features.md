@@ -1,6 +1,6 @@
 # What is implemented
 
-Altair is built in phases, each ending with something working and visible. Everything below is implemented, tested and shipped. Each area has a guide: [Routing](/docs/routing.html), [Controllers](/docs/controllers.html), [Views](/docs/views.html), [Record](/docs/record.html), [Sessions and auth](/docs/sessions.html), [Configuration](/docs/configuration.html), [Security](/docs/security.html), [Uploads](/docs/uploads.html), [Deployment](/docs/deployment.html), [Read replicas](/docs/read_replicas.html), [Observability](/docs/observability.html) and [Offline docs and examples](/docs/docs_and_examples.html).
+Altair is built in phases, each ending with something working and visible. Everything below is implemented, tested and shipped. Each area has a guide: [Routing](/docs/routing.html), [Controllers](/docs/controllers.html), [Views](/docs/views.html), [Record](/docs/record.html), [Sessions and auth](/docs/sessions.html), [Configuration](/docs/configuration.html), [Security](/docs/security.html), [Uploads](/docs/uploads.html), [Deployment](/docs/deployment.html), [Read replicas](/docs/read_replicas.html), [Observability](/docs/observability.html), [Offline docs and examples](/docs/docs_and_examples.html), [Mail](/docs/mail.html) and [Webhooks](/docs/webhooks.html).
 
 ## Phase 0 — Foundation
 
@@ -131,7 +131,7 @@ Shipped, demonstrated end to end in `examples/blog` (the closing wave added join
 
 ## Testing and quality
 
-- Full suite with Redis and PostgreSQL: 1114 examples, 0 failures, 0 errors, 5 pending; randomized record suite: 376 examples, 0 failures, 0 errors, 5 pending
+- Full suite with Redis and PostgreSQL: 1185 examples, 0 failures, 0 errors, 5 pending; randomized record suite: 376 examples, 0 failures, 0 errors, 5 pending
 - Formatter clean, linter silent on framework sources
 - Toolchain: Crystal 1.22.3 and gcry 0.40.0 for the current release; organization-owned driver pins are documented in `VENDORED_DRIVERS.md`
 - Smart error pages: 404 with route suggestions, 405 with `_method` explanation, detailed 500 diagnostics in debug mode only
@@ -197,7 +197,33 @@ Shipped: development hot reload through the CLI watcher (restart the server when
 - **Read replicas** — experimental `config.db_replica_url` routing: clean SELECTs go to the replica, writes/transactions and `Relation#on_primary` / `Altair::Record.connection.with_primary` stay on the primary, with a 5-second failover cooldown, recovery logging and per-target Prometheus counters. See [Read replicas](/docs/read_replicas.html) and `examples/read_replica_postgres`.
 - **Offline docs and examples** — `altair docs`, `altair examples`, `altair docs --refresh`, `altair docs --open` and `altair new --with-examples`; a curated `bundle/` ships in the repository and release source archive, with project provenance in `.altair/bundle.yml` and cache in `.altair/cache/`. Nothing is written into `lib/`. See [Offline docs and examples](/docs/docs_and_examples.html).
 
+## Security completion (v0.6.0)
+
+The 0.6.0 release closes out the security surface end to end:
+
+- **Password hashing and reset** — PBKDF2-HMAC-SHA256 with 600,000 iterations
+  and automatic rehash of older digests on login; generated one-time reset
+  flow (routes, controller, views, token columns) with SHA-256 digests,
+  30-minute expiry and mail delivery that never reveals unknown emails
+- **CSRF by default** — generated non-API `ApplicationController`s call
+  `protect_from_forgery`, generated auth forms include `_csrf`, and
+  `altair g auth` adds the declaration to an existing controller
+- **Mail** — `Altair::Mail` with Test/File/SMTP adapters, AUTH PLAIN,
+  `tls: :none|:starttls|:implicit` and CRLF header-injection rejection;
+  generated apps use SMTP env vars in production and `tmp/mail` in development
+- **Signed webhooks** — `Altair::Webhooks::Signature` (`t=<unix>,v1=<hmac>`
+  over `timestamp.payload`) and `Verifier` with constant-time comparison,
+  five-minute tolerance and in-memory replay protection; `verify!` raises a
+  generic `InvalidSignature` (multi-process replay caveat applies)
+- **Audit fixes** — session deletion cookies keep their flags; JWT requires
+  HS256, a non-empty secret and numeric `exp`; CORS adds `Vary: Origin`;
+  `config.max_upload_size` caps each multipart file; dev error pages redact
+  password/token/secret/API-key parameters; request logs never include
+  cookies, auth headers or bodies
+- **Toolchain** — Crystal 1.22.3 and gcry 0.40.0; see
+  [Security](/docs/security.html), [Mail](/docs/mail.html) and
+  [Webhooks](/docs/webhooks.html)
+
 ## What is planned next
 
 - **Phase 12 candidate:** multi-tenancy
-- Email sending

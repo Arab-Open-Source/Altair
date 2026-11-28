@@ -1,10 +1,10 @@
 # Security
 
 The default middleware stack ships six layers, four of them security
-layers, safe-by-default and each overridable through `config`. Combined
-with [CSRF protection](/docs/sessions.html) and the signed session
-cookie, a generated project is hardened without writing a line of it
-yourself.
+layers, safe-by-default and each overridable through `config`. On top of that
+sit signed-cookie sessions, CSRF protection, hardened password storage, strict
+JWT verification and opt-in signed webhooks. A generated project is hardened
+without writing a line of it yourself.
 
 ## Security headers
 
@@ -43,6 +43,53 @@ The header name is configurable via `config.request_id_header`:
 config.request_id_header = "X-Correlation-Id"
 ```
 
+## Session cookies
+
+The signed session cookie sets `HttpOnly`, `SameSite=Lax` and a `/` path;
+`Secure` turns on automatically in production and can be forced with
+`config.session_cookie_secure`. The deletion cookie carries the same flags, so
+signing out always clears the session reliably — no stray cookie survives with
+weaker attributes.
+
+Always set a strong `SECRET_KEY_BASE`. That signing key is what stops a client
+from editing or forging its own session. See
+[Sessions and auth](/docs/sessions.html) for the cookie API.
+
+## CSRF
+
+A controller opts in with `protect_from_forgery`; generated non-API
+`ApplicationController`s already do. Every state-changing request
+(`POST`/`PATCH`/`PUT`/`DELETE`) must carry the session's authenticity token —
+a hidden `_csrf` field or an `X-CSRF-Token` header — or answers **422**.
+Tokens are compared in constant time. `altair g auth` adds the declaration to
+an existing app controller when needed, and all generated auth forms include
+`_csrf`.
+
+Webhook endpoints are exempt because they are called by another service,
+not a browser: use `skip_before_action :verify_authenticity_token` and
+authenticate the delivery with [webhook signatures](/docs/webhooks.html)
+instead.
+
+## Password hashing and reset
+
+`password_auth` hashes through **PBKDF2-HMAC-SHA256 with 600,000 iterations**
+and a per-password salt, using OpenSSL stdlib and no extra dependency. A
+successful login rehashes a digest created with an older iteration count, so
+old accounts are upgraded transparently.
+
+The generated password-reset flow issues a random token, stores only its
+SHA-256 digest alongside a 30-minute expiry, and consumes the digest once.
+Its mail delivery goes through [Altair::Mail](/docs/mail.html). Unknown email
+addresses render the same "check your email" response as known ones, so the
+endpoint cannot be used to enumerate accounts.
+
+## JWT
+
+`Altair::Auth::JWT` supports **HS256 only**. Verification rejects a missing or
+non-HS256 `alg` header, an empty secret, malformed claims and expired tokens;
+it returns `nil` on any failure. Keep the signing secret out of source control
+and rotate it like the session secret.
+
 ## CORS
 
 `Altair::Middleware::Cors` is a **pass-through until you opt in** by naming
@@ -67,6 +114,8 @@ Notes:
 - Origins are exact-matched against the `Origin` header; `"*"` grants any.
 - With `credentials = true` and a `"*"` entry, the **exact** origin is
   echoed instead of the wildcard — browsers refuse wildcard-plus-credentials.
+- Origin-specific responses carry `Vary: Origin`, so caches do not serve a
+  response built for one origin to another.
 - `config.cors.methods` and `config.cors.headers` tailor the preflight
   answer; requested headers are honored when the client names extra ones.
 - Combine CORS with the framework's signed session cookie, which carries
@@ -91,13 +140,35 @@ end
 * `store :redis` — shared via `Altair::Redis` (set `redis_url` or `ALTAIR_REDIS_URL`).
 * `only:` scopes a rule to path prefixes (`"/login"` matches `/login` and
   `/login/*`); unmatched paths are free.
-* `trusted_headers = true` makes `X-Forwarded-For` the client key — only
-  enable behind a proxy you control.
-
-Allowed responses carry `X-RateLimit-Limit` / `-Remaining` / `-Reset`;
-denied ones answer `429 Too Many Requests` with `Retry-After`.
+* `trusted_headers` defaults to `false`. Set it to `true` to key on
+  `X-Forwarded-For` only behind a proxy you control that strips
+  client-supplied forwarding headers.
+* Allowed responses carry `X-RateLimit-Limit` / `-Remaining` / `-Reset`;
+  denied ones answer `429 Too Many Requests` with `Retry-After`.
 
 See `examples/rate_limit_demo` for a runnable demo.
+
+## Body and upload limits
+
+`config.max_body_size` (2 MB by default) caps the whole request body before
+parsing. Multipart uploads can additionally set `config.max_upload_size` to
+cap **each file** independently, so a single large attachment cannot overwhelm
+the process even when the total body stays under the limit. See
+[Uploads](/docs/uploads.html).
+
+## Diagnostics and logs
+
+Development error pages redact `Authorization` and `Cookie` headers and
+parameters whose names look like passwords, tokens, secrets or API keys.
+Request logs never include cookies, authorization headers or bodies. Run
+production with `debug = false`; production error responses stay plain and
+never leak request context.
+
+## Dependencies
+
+Production PostgreSQL drivers are pinned to audited, organization-owned
+commits; see `VENDORED_DRIVERS.md`. Keep the lock file committed and review
+dependency changes before deploying.
 
 ## The full stack
 
@@ -105,11 +176,12 @@ The default `config.middleware` runs, in order:
 
 | Layer | Job |
 |-------|-----|
-| `Logger` | Request logging with the request id appended |
+| `Logger` | Request logging with the request id appended; no cookies, auth headers or bodies |
 | `RequestId` | Assign and echo a request identifier |
 | `RateLimit` | Sliding-window rate limiting (pass-through by default) |
 | `SecurityHeaders` | Stamp safe-by-default response headers |
-| `Cors` | Opt-in cross-origin support (pass-through by default) |
+| `Cors` | Opt-in cross-origin support with `Vary: Origin` (pass-through by default) |
 | `Static` | Serve `public/` files as-is |
 
 See [Configuration](/docs/configuration.html) for building your own stack.
+For signed deliveries from other services, see [Webhooks](/docs/webhooks.html).

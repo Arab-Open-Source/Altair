@@ -48,7 +48,15 @@ Everything lives here: install once, learn guide by guide, and keep the CLI refe
   </a>
   <a class="doc-card" href="/docs/security.html">
     <h3>Security</h3>
-    <p>Default headers, request ids, rate limiting and opt-in CORS.</p>
+    <p>Cookies, CSRF, password hashing and reset, JWT, CORS, rate limits, upload caps and log redaction.</p>
+  </a>
+  <a class="doc-card" href="/docs/mail.html">
+    <h3>Mail</h3>
+    <p>Deliver messages with Test, File or SMTP adapters; backs the generated password-reset flow.</p>
+  </a>
+  <a class="doc-card" href="/docs/webhooks.html">
+    <h3>Webhooks</h3>
+    <p>Verify signed deliveries in constant time with a five-minute tolerance and replay protection.</p>
   </a>
   <a class="doc-card" href="/docs/uploads.html">
     <h3>Uploads</h3>

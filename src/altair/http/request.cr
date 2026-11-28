@@ -116,11 +116,12 @@ module Altair
         @headers["HX-Request"]? == "true"
       end
 
-      def initialize(@request : ::HTTP::Request, max_body_size : Int64? = nil)
+      def initialize(@request : ::HTTP::Request, max_body_size : Int64? = nil, max_upload_size : Int64? = nil)
         @method = @request.method.to_s
         @path = @request.uri.path
         @full_path = @request.resource
         @headers = @request.headers
+        @max_upload_size = max_upload_size
         @body = read_body(@request.body, max_body_size)
         @query_done = false
         @query_memo = nil
@@ -213,6 +214,9 @@ module Altair
           parse_parts do |part|
             next unless filename = part.filename
             content = part.body.gets_to_end
+            if limit = @max_upload_size
+              raise Altair::HTTP::PayloadTooLarge.new if content.size > limit
+            end
             parsed[part.name] = Altair::HTTP::UploadedFile.new(
               part.name,
               filename,

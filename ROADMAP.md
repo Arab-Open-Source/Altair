@@ -10,10 +10,11 @@ ship with passing specs; Phase 9 is in progress.** The ORM (`Altair::Record`)
 Phase 4 milestone, so the router/controller/view/ORM stack is now usable end to
 end against both SQLite and PostgreSQL. Phase 5 delivered the CLI and the
 generators on top of that stack. Version **v0.5.0** (2026-11-27) shipped the
-pinned drivers, bounded CI and read-replica correctness work. The current
-unreleased branch completes production-readiness Step 5 (generated
-Docker/Compose deployment, offline docs and examples, deployment smoke) and
-the Step 5.5 documentation reconciliation.
+pinned drivers, bounded CI and read-replica correctness work. Version
+**v0.6.0** (2026-11-28) completes production-readiness Step 5 (generated
+Docker/Compose deployment, offline docs and examples, deployment smoke), the
+Step 5.5 documentation reconciliation, and production-readiness Step 6
+(security and authentication completion).
 
 ## Current status
 
@@ -32,7 +33,7 @@ the Step 5.5 documentation reconciliation.
 | 10 | Router & future features | Completed — dynamic redirect, Cable, cache, storage, API mode, admin generator, observability |
 | v0.4.0 | ORM completion wave | Completed — query DSL (negation, alternatives, finders, bulk writes), after_commit hooks, touch/increment!, counter caches, batched dependent destroy, conditional validations |
 | v0.5.0 | Pinned drivers and replica correctness | Completed — organization-owned driver pins, bounded CI, read-replica routing fixes and PostgreSQL release smoke |
-| Unreleased | Production readiness, Step 5 + 5.5 | Completed on this branch — generated deployment, offline docs/examples bundle, deployment smoke, and documentation reconciliation |
+| v0.6.0 | Production readiness + security | Completed — generated deployment, offline docs/examples, deployment smoke, documentation reconciliation, CSRF/auth hardening, password reset, mail and webhook verification |
 
 > **Note on the CLI:** the original Phase 4 plan listed `altair new` /
 > `altair server` / `altair routes`. That CLI landed in Phase 5, together
@@ -202,11 +203,10 @@ Collected from review — each row shipped as its own wave. Multi-tenancy
 remains the next big candidate (Phase 12): see
 `docs/architecture/orm-audit-and-tenancy-plan.md`.
 
-## Unreleased — Production readiness, Step 5 (completed)
+## v0.6.0 — Production readiness and security (completed)
 
 The production-readiness work is tracked in the local working document
-`docs/architecture/production-readiness-roadmap.md`. In scope for the current
-unreleased cycle:
+`docs/architecture/production-readiness-roadmap.md`. In scope for v0.6.0:
 
 - **Generated deployment** — `altair new` writes a multi-stage Dockerfile
   (Crystal 1.22.3, static build), `.dockerignore` and `compose.yml` for
@@ -229,9 +229,13 @@ unreleased cycle:
 
 Step 5.5 is a documentation reconciliation pass across the root docs,
 generated-project docs, CLI reference and website. It is complete: the
-website was rebuilt and the search index regenerated. Current verified state:
-1114 examples, 0 failures, 0 errors, 5 pending with Redis and PostgreSQL; the
-randomized record suite is 376 examples with the same result.
+website was rebuilt and the search index regenerated. Step 6 completed the
+security audit and authentication surface: CSRF-protected generated auth,
+PBKDF2-SHA256 hardening, one-time password reset with mail delivery, webhook
+signature verification with replay protection, JWT/CORS/upload hardening and
+diagnostics redaction. Current verified state: 1185 examples, 0 failures,
+0 errors, 5 pending with Redis and PostgreSQL; the randomized record suite is
+reported separately in CI.
 
 ## v0.4.0 — ORM completion wave (completed)
 

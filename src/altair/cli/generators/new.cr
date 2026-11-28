@@ -128,6 +128,9 @@ module Altair
           when "cable"         then ref_cable
           when "redis"         then ref_redis
           when "gotchas"       then ref_gotchas
+          when "mail"          then ref_mail
+          when "webhooks"      then ref_webhooks
+          when "security"      then ref_security
           end
         end
 
@@ -297,6 +300,9 @@ module Altair
             {".opencode/skills/altair/reference/redis.md", ref_redis},
             {".opencode/skills/altair/reference/deployment.md", ref_deployment},
             {".opencode/skills/altair/reference/observability.md", ref_observability},
+            {".opencode/skills/altair/reference/mail.md", ref_mail},
+            {".opencode/skills/altair/reference/webhooks.md", ref_webhooks},
+            {".opencode/skills/altair/reference/security.md", ref_security},
           ].reject { |path, _| api? && (path.starts_with?("src/app/views/") || path.starts_with?("public/") || path.starts_with?("assets/") || path == ".opencode/skills/altair/reference/views.md" || path == ".opencode/skills/altair/reference/assets.md") }
         end
 
@@ -491,6 +497,12 @@ module Altair
             io << "# ALTAIR_ENV=production\n"
             io << "# PORT=3000\n"
             io << "# HOST_PORT=3000\n"
+            io << "# MAIL_FROM=no-reply@example.com\n"
+            io << "# SMTP_HOST=localhost\n"
+            io << "# SMTP_PORT=25\n"
+            io << "# SMTP_USERNAME=\n"
+            io << "# SMTP_PASSWORD=\n"
+            io << "# SMTP_TLS=none\n"
             if @database == :postgresql
               io << "# POSTGRES_USER=app\n"
               io << "# POSTGRES_PASSWORD=<inject from your secret manager>\n"
@@ -532,6 +544,7 @@ module Altair
             io << "# controller subclasses it; the generated path helpers are\n"
             io << "# mixed in when `config/routes.cr` reopens the class.\n"
             io << "abstract class ApplicationController < Altair::Controller\n"
+            io << "  protect_from_forgery\n" unless api?
             io << "end\n"
           end
         end
@@ -1045,6 +1058,9 @@ module Altair
           - `reference/cli.md` — all generators and project commands
           - `reference/deployment.md` — Docker, Compose, migrations, secrets
           - `reference/observability.md` — /health, /metrics, logs, read replicas
+          - `reference/mail.md` — test/file/SMTP delivery and password-reset mail
+          - `reference/webhooks.md` — HMAC signatures and replay protection
+          - `reference/security.md` — cookies, CSRF, JWT, CORS, uploads, redaction
           - `reference/gotchas.md` — pitfalls that cost real debugging time
 
           ## 60-second app
@@ -1295,10 +1311,14 @@ module Altair
           user = User.new(email: "a@b.com")
           user.password = "secret12"
           user.password_confirmation = "secret12"
-          user.save  # hashes via PBKDF2-SHA256 into password_digest
+          user.save  # hashes via PBKDF2-HMAC-SHA256 (600k iterations) into password_digest
           user.authenticate_password("secret12") # => true
           ```
 
+          `altair g auth` also generates password reset (`/password/new`,
+          `/password/edit`) using one-time SHA-256 token digests and
+          `Altair::Mail`. Generated auth controllers use
+          `protect_from_forgery`; forms include `_csrf`.
           Controller helpers: `sign_in(user.id.to_s)`, `sign_out`, `current_user_id`, `logged_in?`, `require_login` (302 to `login_path`), `authenticate!` (401), `protect_from_forgery`.
           JWT: `Altair::Auth::JWT.sign({user_id: "1"}, secret)` / `.verify(token, secret)`.
           MD
@@ -1396,6 +1416,9 @@ module Altair
           Pool: `db_max_pool_size` 10, `db_initial_pool_size` 2, `db_max_idle_pool_size` 2, `db_checkout_timeout` 5s, `db_query_timeout` 5s.
           Databases: `bin/altair db:create` / `db:drop` manage every env in database.yml (PG through the maintenance db; drop guarded in production).
           Jobs: `jobs_poll_interval`, `jobs_max_attempts`, `jobs_queues`. Router: `router_cache_size` 1024.
+          Limits: `max_body_size` (2 MB) and `max_upload_size` per multipart file.
+          Mail: configure `Altair::Mail` in `src/config/application.cr`; generated apps
+          use SMTP env vars in production and `tmp/mail` in development.
           MD
         end
 
@@ -1482,6 +1505,60 @@ module Altair
           primary. `QueryEvent#target` is `:primary` or `:replica`. Failures
           enter a bounded cooldown with recovery logging; `INSERT ... RETURNING`
           is pinned to the primary. See `altair docs read_replicas`.
+          MD
+        end
+
+        private def ref_mail : String
+          <<-MD
+          # Mail — Altair
+
+          ```crystal
+          Altair::Mail.configure do |mail|
+            mail.from = ENV["MAIL_FROM"]? || "no-reply@example.com"
+            mail.adapter = Altair::Mail::TestAdapter.new # or FileAdapter / SMTPAdapter
+          end
+          Altair::Mail.deliver(Altair::Mail::Message.new(
+            to: ["user@example.com"], subject: "Hello", text: "Body"
+          ))
+          ```
+
+          TestAdapter records messages; FileAdapter writes `.eml` files;
+          SMTPAdapter supports plain, STARTTLS and implicit TLS with optional
+          AUTH PLAIN. Header injection is rejected. Generated apps use
+          `tmp/mail` in development and SMTP env vars in production.
+          MD
+        end
+
+        private def ref_webhooks : String
+          <<-MD
+          # Webhooks — Altair
+
+          ```crystal
+          verifier = Altair::Webhooks::Verifier.new(ENV["WEBHOOK_SECRET"])
+          verifier.verify!(request.body.to_s, request.headers["Stripe-Signature"]?)
+          ```
+
+          The header is `t=<unix>,v1=<hmac>` over `"<timestamp>.<payload>"`.
+          Verification uses constant-time comparison, a five-minute tolerance,
+          and a one-shot in-memory replay cache. Skip CSRF for the webhook
+          action and verify the signature first. Multi-process deployments
+          should share replay state.
+          MD
+        end
+
+        private def ref_security : String
+          <<-MD
+          # Security — Altair
+
+          - Session cookies: `HttpOnly`, `SameSite=Lax`, `Secure` in production.
+          - CSRF: `protect_from_forgery`; generated auth forms include `_csrf`.
+          - Passwords: PBKDF2-HMAC-SHA256, 600k iterations, rehash on login.
+          - JWT: HS256 only; reject an empty secret, wrong header or expired claim.
+          - CORS: exact origins; `Vary: Origin` on origin-specific responses.
+          - Rate limits: `trusted_headers` off unless behind a controlled proxy.
+          - Body/upload limits: `max_body_size` and `max_upload_size`.
+          - Diagnostics: sensitive headers and password/reset-token parameters
+            are redacted. Run production with debug disabled.
           MD
         end
 

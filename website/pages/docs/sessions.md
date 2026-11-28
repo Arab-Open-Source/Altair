@@ -64,7 +64,10 @@ A controller opts in with `protect_from_forgery`. Every state-changing
 request (`POST`/`PATCH`/`PUT`/`DELETE`) must then carry the session's
 authenticity token — as a hidden `_csrf` field or an `X-CSRF-Token` header —
 or it answers **422**. Tokens are compared in constant time, so a timing
-attack cannot distinguish a wrong token from a missing one.
+attack cannot distinguish a wrong token from a missing one. Generated
+non-API applications enable it in `ApplicationController`, and `altair g
+auth` adds it to an existing app controller if needed; all generated auth
+forms include `_csrf`.
 
 ```crystal
 class PostsController < ApplicationController
@@ -137,6 +140,26 @@ class Admin::PostsController < ApplicationController
 end
 ```
 
+## Generated password reset
+
+`altair g auth` generates the complete one-time reset flow: the
+`/password/new`, `POST /password`, `GET /password/edit` and `PATCH /password`
+routes, a `PasswordsController`, the request/sent/edit views, and
+`reset_password_token` / `reset_password_sent_at` columns on the user model.
+It delivers the reset link through [Altair::Mail](/docs/mail.html).
+
+The raw token goes only into the email. The model stores its **SHA-256
+digest**, not the token itself; a digest is valid for **30 minutes** and is
+cleared after a successful reset. Verification compares digests in constant
+time. Submitting an email with no matching account renders exactly the same
+"check your email" page as a known address, so the flow does not disclose
+which accounts exist.
+
+The generated login also upgrades older password digests: `password_auth`
+hashes with PBKDF2-HMAC-SHA256 (600,000 iterations) and a successful login
+rehashes digests created with an older iteration count. See
+[Security](/docs/security.html) for the surrounding defaults.
+
 ## Stateless JWT auth
 
 For APIs that cannot use cookies, `Altair::Auth::JWT` signs and verifies
@@ -156,5 +179,8 @@ if claims
 end
 ```
 
-An `exp` claim is honored as-is; `expires_in:` sets the lifetime from now
-when the claims carry none.
+Verification requires an HS256 `alg` header, a non-empty secret and a numeric
+`exp` claim; a missing or non-HS256 algorithm, an empty secret, malformed
+claims and expired tokens are all rejected. An `exp` claim is honored as-is;
+`expires_in:` sets the lifetime from now when the claims carry none. Keep the
+signing secret out of source control and rotate it like the session secret.

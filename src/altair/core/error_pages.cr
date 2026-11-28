@@ -33,6 +33,10 @@ class Altair::Core::ErrorPages
   # development.
   SENSITIVE_HEADERS = ["Authorization", "Cookie", "Proxy-Authorization"]
 
+  # Parameter-name fragments that are redacted on diagnostic pages: a
+  # request body may carry passwords, reset tokens or API keys.
+  SENSITIVE_PARAM_FRAGMENTS = ["password", "secret", "token", "csrf", "authorization", "api_key", "apikey"]
+
   # How many source lines to show around the failing line.
   SOURCE_PADDING = 3
 
@@ -170,7 +174,8 @@ class Altair::Core::ErrorPages
       rows << "<tr><td>Params</td><td>none</td></tr>"
     else
       params.each do |key, value|
-        rows << "<tr><td>Params</td><td><code>#{escape(key)}</code> = <code>#{escape(value)}</code></td></tr>"
+        rendered = SENSITIVE_PARAM_FRAGMENTS.any? { |fragment| key.downcase.includes?(fragment) } ? "[FILTERED]" : value
+        rows << "<tr><td>Params</td><td><code>#{escape(key)}</code> = <code>#{escape(rendered)}</code></td></tr>"
       end
     end
     request.headers.to_h.to_a.sort.each do |key, values|

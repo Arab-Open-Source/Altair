@@ -38,15 +38,15 @@ Nothing ships unless someone can look at it, click it, and see it work.
 
 ## Current status
 
-- **Altair 0.5.0** released 2026-11-27; Crystal 1.22.3, gcry 0.40.0.
+- **Altair 0.6.0** released 2026-11-28; Crystal 1.22.3, gcry 0.40.0.
 - **Phases 0–8 and 10 done**; Phase 9 (CLI ergonomics) is in progress — hot
   reload shipped, remaining: destroy, job generator, `db:status`,
-  assets/jobs helpers and project-command help. The current unreleased branch
-  completes production-readiness Step 5 and the Step 5.5 documentation
-  reconciliation.
+  assets/jobs helpers and project-command help. The current branch completes
+  production-readiness Step 5, the Step 5.5 documentation reconciliation and
+  Step 6 security/auth completion.
   `examples/blog` is the always-running persistence demo — its posts and
   comments survive restarts.
-- Full suite with Redis and PostgreSQL: **1114 examples, 0 failures, 0 errors,
+- Full suite with Redis and PostgreSQL: **1185 examples, 0 failures, 0 errors,
   5 pending**. Randomized record suite: **376 examples, 0 failures, 0 errors,
   5 pending**. Formatter clean, Ameba silent on framework sources.
 - Phase 7 shipped four features: **testing utilities** (`Altair::Test.boot`
@@ -130,7 +130,7 @@ Nothing ships unless someone can look at it, click it, and see it work.
 | 8 | Database ergonomics | Completed |
 | 9 | CLI ergonomics | In progress — hot reload shipped; destroy, job generator, db:status, assets/jobs helpers remain |
 | 10 | Router & future features | Completed |
-| Unreleased | Production readiness Step 5 + 5.5 | Completed on this branch — generated deployment, offline docs/examples, deployment smoke, and documentation reconciliation |
+| v0.6.0 | Production readiness + security | Completed — generated deployment, offline docs/examples, deployment smoke, documentation reconciliation, CSRF/auth hardening, password reset, mail and webhook verification |
 
 ## The phases
 
@@ -222,6 +222,24 @@ Three vertical waves, each ending green with something visible:
   compiles the bundled starters. Step 5.5 reconciles documentation across
   root docs, generated-project docs, the CLI reference and the website.
 
+### Production-readiness Step 6 — security (complete)
+
+- CSRF is enabled on generated non-API application controllers; generated
+  auth forms carry `_csrf`; `altair g auth` also upgrades an existing
+  application controller.
+- PBKDF2-HMAC-SHA256 now uses 600,000 iterations; generated login rehashes
+  older digests. `altair g auth` writes a password-reset flow backed by
+  one-time SHA-256 token digests (30-minute TTL) and `Altair::Mail`.
+- `Altair::Mail` has test, file and SMTP adapters, AUTH PLAIN, STARTTLS and
+  implicit TLS, plus header-injection guards. Generated apps use SMTP env
+  vars in production and `tmp/mail` in development.
+- `Altair::Webhooks` verifies Stripe-style HMAC signatures in constant time,
+  enforces a timestamp tolerance and rejects replays by default.
+- JWT verification requires HS256 and a non-empty secret and rejects
+  non-numeric expiry claims; CORS adds `Vary: Origin`; `max_upload_size`
+  caps multipart files; diagnostics redact password/token/API-key params;
+  session deletion cookies keep their security flags.
+
 ### Phase 6: Hardening
 - Sessions + flash + CSRF — a simple login works.
 - `database.yml` / `.env` config — production-ready project.
@@ -261,7 +279,10 @@ src/altair/
   record/        Adapter, SQLite3, Connection, Schema, migrations, N+1 detector
   redis/         Pure-Crystal Redis client (RESP2, pool, pub/sub, pipeline, tx)
   cable/         WebSocket broadcaster (channels, auth hook, heartbeat, JSON envelope)
-  auth/          PasswordHasher (PBKDF2), password_auth model macro, JWT
+  auth/          PasswordHasher (PBKDF2), password_auth model macro, JWT,
+                 PasswordReset token lifecycle
+  mail/          Message, test/file/SMTP adapters, header-injection guards
+  webhooks/      HMAC signatures, timestamp tolerance, replay cache, verifier
   assets/        Pipeline: fingerprint assets/ -> public/assets/ + manifest
   jobs/          Job (params macro), Queue (lazy table, claim), Worker
   concurrency/   Semaphore (FIFO permit gate primitive)
@@ -347,13 +368,14 @@ crystal run lib/ameba/bin/ameba.cr -- src spec examples bundle --format silent
 ## Testing
 
 The suite is `crystal spec`. With Redis and PostgreSQL enabled the current
-result is **1114 examples, 0 failures, 0 errors, 5 pending**; the randomized
+result is **1185 examples, 0 failures, 0 errors, 5 pending**; the randomized
 record suite used by CI is **376 examples, 0 failures, 0 errors, 5 pending**.
 Run the suite before and after every change:
 
 ```bash
 crystal spec
 crystal spec spec/record -- --order random   # CI's randomized record job
+crystal spec spec/auth spec/mail spec/webhooks  # security surfaces
 bash scripts/check_examples.sh            # bundled starters vs a generated project
 bash scripts/deployment_smoke.sh sqlite|postgresql|api   # generated deploy path
 ```

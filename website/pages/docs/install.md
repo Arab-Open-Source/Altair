@@ -40,7 +40,7 @@ Downloads are resilient by design: the installers ride curl's own retries (bundl
 altair version
 ```
 
-You should see something like `Altair 0.5.0`.
+You should see something like `Altair 0.6.0`.
 
 ## Offline installs (--framework)
 
@@ -54,7 +54,7 @@ curl ... | sh -s -- --framework     # Unix:    ~/.altair/framework/<version>/
 A machine without GitHub access can then scaffold projects against that local copy — no network needed at dependency-resolution time:
 
 ```sh
-altair new myapp --framework-path "$HOME/.altair/framework/0.5.0"
+altair new myapp --framework-path "$HOME/.altair/framework/0.6.0"
 ```
 
 Because the source archive includes `bundle/docs/` and `bundle/examples/`, `altair docs` and `altair examples` also work offline from that copy — topic lookup, reading and listing make no network calls. See the [Offline docs and examples guide](/docs/docs_and_examples.html) for details.

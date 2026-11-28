@@ -19,10 +19,9 @@ Its goal is to provide an exceptional developer experience while taking
 advantage of Crystal's native performance, low memory usage and single-binary
 deployment.
 
-> **Status:** Altair 0.5.0 (released 2026-11-27) plus the unreleased
-> production-readiness Step 5/5.5 work. Phases 0–8 and 10 complete, Phase 9
-> in progress; 1114 specs, 0 failures, 5 pending with Redis and PostgreSQL.
-> Requires Crystal 1.22.3; the release ships with gcry 0.40.0.
+> **Status:** Altair 0.6.0 (released 2026-11-28) — Phases 0–8 and 10 complete,
+> Phase 9 in progress; 1185 specs, 0 failures, 5 pending with Redis and
+> PostgreSQL. Requires Crystal 1.22.3; the release ships with gcry 0.40.0.
 
 > **Website:** <https://arab-open-source.github.io/Altair/> — install, usage and
 > what is implemented, generated from markdown in [`website/`](website/).
@@ -46,10 +45,11 @@ first-class testing utilities. Phases 8 (database ergonomics) and 10 (router
 and future features) are complete, including read replicas, cache, storage,
 Cable, API mode, observability and the admin generator. Phase 9 (CLI
 ergonomics) is in progress: hot reload shipped; the remaining items are in
-[ROADMAP.md](ROADMAP.md). The current development branch adds the
-production-readiness Step 5 work: generated Docker/Compose deployment,
-offline docs and examples, and a clean-machine deployment smoke test; it is
-unreleased.
+[ROADMAP.md](ROADMAP.md). v0.6.0 ships the production-readiness Step 5
+(generated Docker/Compose deployment, offline docs and examples, clean-machine
+smoke) and the Step 6 security completion: CSRF-protected generated auth,
+password reset with mail delivery, webhook signature verification, JWT and
+CORS hardening, upload limits and diagnostics redaction.
 
 What is already in place:
 
@@ -74,6 +74,8 @@ What is already in place:
 | Read replicas | `config.db_replica_url` routes plain SELECTs to a replica; writes, transactions and `Relation#on_primary` stay on the primary, with per-fiber read stickiness after a write, request cleanup, failover cooldown and per-target query metrics — experimental (`examples/read_replica_postgres` is the streaming-replica demo) |
 | Deployment | `altair new` generates a multi-stage Dockerfile (Crystal 1.22.3, static image), `.dockerignore` and Compose for SQLite, PostgreSQL and `--api`; non-root runtime, `/health` HEALTHCHECK, asset precompile, named data volumes, explicit migrations via `docker compose run --rm web ./bin/altair db:migrate`, secrets from the environment |
 | Offline docs & examples | curated `bundle/` guides and starters ship in the repo and release source archive; `altair docs [<topic>]`, `altair docs --refresh`, `altair examples [--copy NAME]`, and `altair new --with-examples`; nothing is written into `lib/` |
+| Security | CSRF-protected generated auth, PBKDF2-HMAC-SHA256 with 600k iterations and rehash-on-login, one-time password reset with mail delivery, HS256 JWT hardening, CORS `Vary`, rate limits, body/upload limits and redacted diagnostics |
+| Mail & webhooks | `Altair::Mail` test/file/SMTP adapters with STARTTLS and header-injection guards; `Altair::Webhooks` HMAC signatures with timestamp tolerance and replay protection |
 | CLI | builds a standalone `altair` binary; inside a project `bin/altair server`, `bin/altair routes`, `bin/altair db:migrate` / `bin/altair db:rollback` / `bin/altair db:seed` / `bin/altair assets:precompile` / `bin/altair jobs:work` / `bin/altair jobs:stats`; `altair docs` / `altair examples` work offline; releases ship checksummed framework source archives and the installers take a `--framework` switch for offline installs |
 | Generators | `altair new <name> [-d sqlite|postgresql] [--api] [--with-examples]` scaffolds the standard layout; `altair g model` / `g migration` / `g controller` / `g scaffold Post title:string body:text` write ready-to-edit files (model, migration, controller, views, routes, schema) |
 
@@ -196,12 +198,21 @@ streaming replication with the experimental replica routing.
   `examples/altair/`. Generated projects record provenance in
   `.altair/bundle.yml` and cache copies under `.altair/cache/`; nothing is
   written into `lib/`.
+- **Security completion** — generated auth uses `protect_from_forgery` and
+  CSRF tokens; passwords use PBKDF2-HMAC-SHA256 (600,000 iterations) with
+  rehash-on-login; password reset uses one-time SHA-256 token digests that
+  expire after 30 minutes; JWT verification requires HS256 and a non-empty
+  secret; CORS adds `Vary: Origin`; `max_upload_size` bounds multipart files;
+  and development diagnostics redact password, token and API-key parameters.
+- **Mail and webhooks** — `Altair::Mail` delivers through test, file or SMTP
+  adapters with AUTH PLAIN, STARTTLS/implicit TLS and header-injection guards.
+  `Altair::Webhooks` verifies Stripe-style HMAC signatures in constant time,
+  enforces a timestamp tolerance and rejects replays.
 - **CLI** — a standalone `altair` binary (`shards build altair`): `altair new <name>` scaffolds a runnable project (Windows and Linux aware, with `bin/altair`, `bin/altair.cr` and `bin/altair.cmd` launchers), `altair g` generates model/migration/controller/scaffold/auth files with a typed column DSL (`Post title:string body:text`), and inside a generated project `bin/altair server`, `bin/altair routes`, `bin/altair db:migrate`, `bin/altair db:rollback`, `bin/altair db:seed`, `bin/altair assets:precompile`, `bin/altair jobs:work` and `bin/altair jobs:stats` drive the app. Generated scaffold files ship with RESTful CRUD, views, a migration, and a seeded `db/schema.cr` so the model compiles before the first migration runs.
 
 ### Planned
 
 - Multi-tenancy (candidate)
-- Email sending
 - Full-text search
 
 ---
@@ -531,7 +542,8 @@ The published guides, install instructions and API references are on the
 [Altair website](https://arab-open-source.github.io/Altair/). The same
 curated guides are available offline through `altair docs --list` and
 `altair docs <topic>` (use `--open` for the online version), including
-`deployment`, `observability`, `read_replicas` and `docs_and_examples`.
+`deployment`, `observability`, `read_replicas`, `security`, `mail`,
+`webhooks` and `docs_and_examples`.
 Repository-level references: [ARCHITECTURE.md](ARCHITECTURE.md), the
 [CLI reference](docs/cli.md), and phase-by-phase implementation plans in
 [docs/architecture](docs/architecture).

@@ -1,9 +1,9 @@
 # Altair Architecture
 
-> **Status:** Altair 0.5.0 plus the unreleased production-readiness Step 5/5.5
-> work. Phases 0–8 and 10 are complete; Phase 9 (CLI ergonomics) is in
-> progress. This document describes the architecture as it exists in the
-> code today, not as a specification of future intent.
+> **Status:** Altair 0.6.0 — production readiness and security completion.
+> Phases 0–8 and 10 are complete; Phase 9 (CLI ergonomics) is in progress.
+> This document describes the architecture as it exists in the code today,
+> not as a specification of future intent.
 
 Altair is a batteries-included web framework for [Crystal](https://crystal-lang.org).
 Its design is guided by three principles:
@@ -114,7 +114,9 @@ src/altair/
 │   └── payload_too_large.cr # → 413
 ├── support/
 │   └── inflector.cr         # singularize/pluralize/camelcase tables
-├── auth/                    # password_auth, PBKDF2 hasher, JWT
+├── auth/                    # password_auth, PBKDF2 hasher, JWT, password reset
+├── mail/                    # Message + test/file/SMTP adapters
+├── webhooks/                # HMAC signatures, replay cache, verifier
 ├── assets/                  # fingerprint assets/ -> public/assets/ + manifest
 ├── cache/                   # MemoryStore / RedisStore + Altair.cache
 ├── storage/                 # Disk/S3 stores + has_one_attached
@@ -413,10 +415,11 @@ nested includes, joins, `has_many :through`, polymorphic associations,
 `insert_all`, upsert, dirty tracking, enum attributes, multi-db), read
 replicas (`db_replica_url`, `on_primary`, failover/recovery, target metrics),
 the CLI (`altair new` / `server` / `routes` / `db:*` / `docs` / `examples`),
-generators and scaffolding, sessions/flash/CSRF/auth helpers, multipart
-parsing, `.env`/`database.yml` config, security middleware, background jobs,
-the asset pipeline, cache, storage, Cable, Redis, observability and testing
-utilities. Generated projects ship Docker/Compose deployment and an offline
+generators and scaffolding, sessions/flash/CSRF/auth helpers, password reset,
+mail delivery, webhook signature verification, multipart parsing,
+`.env`/`database.yml` config, security middleware, background jobs, the asset
+pipeline, cache, storage, Cable, Redis, observability and testing utilities.
+Generated projects ship Docker/Compose deployment and an offline
 docs/examples bundle.
 
 Remaining (see `ROADMAP.md`): Phase 9 CLI ergonomics (`destroy`, job

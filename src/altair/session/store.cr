@@ -91,9 +91,18 @@ module Altair
         )
       end
 
-      # Expires the stored session cookie so the browser drops it.
+      # Expires the stored session cookie so the browser drops it. The
+      # deletion cookie carries the same scope and security attributes as
+      # the session cookie.
       def destroy(response : Altair::HTTP::Response) : Nil
-        cookie = ::HTTP::Cookie.new(cookie_name, "")
+        cookie = ::HTTP::Cookie.new(
+          cookie_name,
+          "",
+          path: "/",
+          http_only: true,
+          samesite: ::HTTP::Cookie::SameSite::Lax,
+          secure: @secure
+        )
         cookie.expire
         response.cookies[cookie_name] = cookie
       end
