@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs";
+import { readFileSync, readdirSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { marked } from "marked";
@@ -8,13 +8,26 @@ const root = new URL(".", import.meta.url).pathname;
 const layout = readFileSync(join(root, "templates", "layout.html"), "utf8");
 const SITE_URL = "https://arab-open-source.github.io/Altair";
 const EDIT_BASE = "https://github.com/Arab-Open-Source/Altair/blob/main/website/pages";
-const assetVersion = createHash("sha256")
+
+function markdownSources(dir) {
+  const out = [];
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const relative = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...markdownSources(relative));
+    else if (entry.name.endsWith(".md")) out.push(relative);
+  }
+  return out.sort();
+}
+
+const assetHash = createHash("sha256")
   .update(readFileSync(join(root, "assets/css/main.css")))
   .update(readFileSync(join(root, "assets/css/docs.css")))
-  .update(readFileSync(join(root, "assets/js/docs.js")))
-  .digest("hex")
-  .slice(0, 10);
-const buildId = Date.now().toString(36);
+  .update(readFileSync(join(root, "assets/js/docs.js")));
+const assetVersion = assetHash.copy().digest("hex").slice(0, 10);
+for (const source of ["templates/layout.html", ...markdownSources("pages")]) {
+  assetHash.update(readFileSync(join(root, source)));
+}
+const buildId = assetHash.digest("hex").slice(0, 10);
 
 const meta = {
   "index": { title: "Altair — batteries-included web framework for Crystal", description: "Altair is a batteries-included web framework for Crystal: routing, controllers, views, an ORM, generators and a CLI." },
