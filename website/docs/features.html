@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="The current state of the Altair framework, phase by phase.">
-  <meta name="build-id" content="1b2fcdbc73">
+  <meta name="build-id" content="a7ef388811">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#152033" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0e1624" media="(prefers-color-scheme: dark)">
@@ -198,6 +198,8 @@ counts, and test mode collects enqueues for synchronous draining</li>
 quoted statements, halving the write-path allocations (PostgreSQL:
 <code>Item.create</code> 2,033 → 964 B/op on the frozen-GC harness) — see
 <a href="../docs/benchmarks.html">Benchmarks</a> for the end-to-end effect</li>
+<li><code>Relation#lock</code> provides transactional row locks and <code>Model#upsert</code> does
+atomic conflict updates for race-free read-modify-write and import paths</li>
 </ul>
 <h2 id="testing-and-quality">Testing and quality<a class="anchor" href="#testing-and-quality" aria-label="Link to this section">#</a></h2>
 <ul>

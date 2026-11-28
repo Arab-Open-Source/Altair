@@ -128,6 +128,8 @@ Shipped, demonstrated end to end in `examples/blog` (the closing wave added join
   quoted statements, halving the write-path allocations (PostgreSQL:
   `Item.create` 2,033 → 964 B/op on the frozen-GC harness) — see
   [Benchmarks](/docs/benchmarks.html) for the end-to-end effect
+- `Relation#lock` provides transactional row locks and `Model#upsert` does
+  atomic conflict updates for race-free read-modify-write and import paths
 
 ## Testing and quality
 
