@@ -2,7 +2,7 @@
 
 `altair g auth` generates a User model, migration, sessions and registrations
 controllers, views and routes. It also generates a one-time password-reset
-flow (`/password/new`, `/password/edit`) backed by `Altair::Mail` and the
+flow (`/password/new`, `/password/edit`) backed by `Altair::Mail` (configured by the generator) and the
 `reset_password_token`/`reset_password_sent_at` columns. `password_auth`
 hashes with PBKDF2-HMAC-SHA256 (600,000 iterations) and no extra dependency.
 Controller helpers include `sign_in`, `sign_out`, `current_user_id`,

@@ -36,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bundled starters against a generated project.
 - **Mail delivery** — `Altair::Mail` with test, file and SMTP adapters,
   multipart messages, header-injection guards, AUTH PLAIN and optional
-  STARTTLS/implicit TLS. Generated projects configure SMTP from the
+  STARTTLS/implicit TLS. Generated auth projects configure SMTP from the
   environment in production and write `.eml` files during development.
 - **Webhook verification** — `Altair::Webhooks::Signature` and
   `Verifier` with constant-time HMAC checks, timestamp tolerance,

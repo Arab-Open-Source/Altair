@@ -47,8 +47,8 @@ Altair::Mail::SMTPAdapter.new(
 
 ## Generated configuration
 
-`altair new` wires mail in the generated application: development and test
-write to `tmp/mail` through `FileAdapter`, while production builds an
+`altair g auth` wires mail into the generated application: development and
+test write to `tmp/mail` through `FileAdapter`, while production builds an
 `SMTPAdapter` from the environment. Configure these variables in production:
 
 | Variable | Purpose |

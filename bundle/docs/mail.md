@@ -41,7 +41,8 @@ Altair::Mail::SMTPAdapter.new(
 )
 ```
 
-Generated projects configure SMTP from `SMTP_HOST`, `SMTP_PORT`,
-`SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS` and `MAIL_FROM` in production.
-Development writes files to `tmp/mail`; configure a test adapter in specs.
+Projects generated with `altair g auth` configure SMTP from `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_TLS` and `MAIL_FROM` in
+production. Development writes files to `tmp/mail`; configure a test adapter
+in specs.
 Never log message bodies or credentials.

@@ -108,8 +108,8 @@ hostname. Set <code>tls: :none</code> only for a local, trusted relay.</li>
   <span class="hljs-symbol">password:</span> ENV[<span class="hljs-string">&quot;SMTP_PASSWORD&quot;</span>]?,
   <span class="hljs-symbol">tls:</span> :starttls
 )</code></pre><h2 id="generated-configuration">Generated configuration<a class="anchor" href="#generated-configuration" aria-label="Link to this section">#</a></h2>
-<p><code>altair new</code> wires mail in the generated application: development and test
-write to <code>tmp/mail</code> through <code>FileAdapter</code>, while production builds an
+<p><code>altair g auth</code> wires mail into the generated application: development and
+test write to <code>tmp/mail</code> through <code>FileAdapter</code>, while production builds an
 <code>SMTPAdapter</code> from the environment. Configure these variables in production:</p>
 <table>
 <thead>
