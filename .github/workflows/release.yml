@@ -211,6 +211,8 @@ jobs:
 
       - name: Collect binaries, installers and checksums
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ inputs.tag || github.ref_name }}"
           mkdir -p dist
