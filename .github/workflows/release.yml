@@ -11,6 +11,16 @@
 # then "macos") via the `platforms` input. Partial runs merge their
 # checksums with the binaries already attached to the release, so SHA256SUMS
 # stays complete no matter how many times the release is published.
+#
+# A released tag can also be rebuilt from this (possibly newer) workflow
+# without moving the tag:
+#
+#   gh workflow run release.yml --ref main \
+#     -f tag=v0.6.0 -f source_ref=v0.6.0
+#
+# The build jobs still check out `source_ref` (defaults to `tag`), so the
+# artifacts correspond to the tag's source while the pipeline itself comes
+# from the default branch.
 name: Release
 
 on:
@@ -18,6 +28,12 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
+      tag:
+        description: 'Release tag to build or rebuild, e.g. v0.6.0'
+        required: true
+      source_ref:
+        description: 'Git ref to build from (defaults to the release tag)'
+        required: false
       platforms:
         description: 'Platforms to build (comma-separated: linux,windows,macos)'
         required: false
@@ -36,25 +52,33 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             target: linux-amd64
             platform: linux
-          - os: ubuntu-latest
+            arch: x86-64
+          - os: ubuntu-24.04-arm
             target: linux-arm64
             platform: linux
-          - os: macos-latest
+            arch: aarch64
+          - os: macos-15-intel
             target: macos-amd64
             platform: macos
+            arch: x86_64
           - os: macos-latest
             target: macos-arm64
             platform: macos
+            arch: arm64
           - os: windows-latest
             target: windows-amd64
             platform: windows
+            arch: x86-64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || inputs.tag || github.ref_name }}
+          fetch-depth: 0
       - name: Install Crystal
         uses: crystal-lang/install-crystal@v1
         if: contains(inputs.platforms || 'linux,windows,macos', matrix.platform)
@@ -77,6 +101,20 @@ jobs:
           shards build altair --release -Dgc_none
           mkdir -p dist
           cp "bin/altair.exe" "dist/altair-${{ matrix.target }}.exe"
+      - name: Verify target architecture
+        if: runner.os != 'Windows' && contains(inputs.platforms || 'linux,windows,macos', matrix.platform)
+        shell: bash
+        run: |
+          binary="dist/altair-${{ matrix.target }}"
+          description="$(file -b "$binary")"
+          echo "$binary: $description"
+          case "$description" in
+            *"${{ matrix.arch }}"*) echo "architecture OK" ;;
+            *)
+              echo "architecture mismatch: expected ${{ matrix.arch }}, got: $description" >&2
+              exit 1
+              ;;
+          esac
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         if: contains(inputs.platforms || 'linux,windows,macos', matrix.platform)
@@ -103,6 +141,9 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || inputs.tag || github.ref_name }}
+          fetch-depth: 0
       - name: Install Crystal
         uses: crystal-lang/install-crystal@v1
       - name: Install shards
@@ -133,13 +174,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || inputs.tag || github.ref_name }}
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
       - name: Guard version parity
         shell: bash
         run: |
-          tag="${{ github.ref_name }}"
+          tag="${{ inputs.tag || github.ref_name }}"
           shard="$(grep '^version:' shard.yml | awk '{print $2}')"
           crystal="$(grep 'VERSION = ' src/altair/core/version.cr | sed -n 's/.*"\([^"]*\)".*/\1/p')"
           if [ "v$shard" != "$tag" ] || [ "v$crystal" != "$tag" ]; then
@@ -168,12 +212,25 @@ jobs:
       - name: Collect binaries, installers and checksums
         shell: bash
         run: |
+          tag="${{ inputs.tag || github.ref_name }}"
           mkdir -p dist
           cp artifacts/*/altair-* dist/
-          # Merge the binaries already attached to this release so SHA256SUMS
-          # stays complete across partial (per-platform) runs.
-          gh release download "${{ github.ref_name }}" --pattern 'altair-*' --dir dist --clobber 2>/dev/null || true
+          # Merge assets already attached to this release so a partial
+          # (per-platform) run keeps SHA256SUMS complete. Never let an old
+          # asset replace one built by this run.
+          mkdir -p existing
+          gh release download "$tag" --pattern 'altair-*' --dir existing --clobber 2>/dev/null || true
+          for asset in existing/altair-*; do
+            [ -e "$asset" ] || continue
+            name="$(basename "$asset")"
+            [ -e "dist/$name" ] || cp "$asset" "dist/$name"
+          done
           cp scripts/install.sh scripts/install.ps1 scripts/install.cmd dist/
+
+          # The release body is the annotated tag message. The release action
+          # does not read it automatically, so write it explicitly.
+          git tag -l "$tag" --format='%(contents)' > .release-body.md
+          test -s .release-body.md
 
           # Framework source archives: the offline path for installed users
           # (issue #4). Installers fetch these with --framework / -Framework
@@ -183,7 +240,7 @@ jobs:
           # location. lib/, spec/, full docs/ and CI remain excluded: only
           # what a project's `path:` dependency needs to compile, plus the
           # small curated bundle.
-          src_dir="altair-src-${{ github.ref_name }}"
+          src_dir="altair-src-$tag"
           mkdir -p "$src_dir"
           cp shard.yml README.md LICENSE CONTRIBUTING.md VENDORED_DRIVERS.md "$src_dir/"
           cp -r src "$src_dir/src"
@@ -198,16 +255,13 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          body_path: .release-body.md
           files: dist/*
           fail_on_unmatched_files: true
           overwrite_files: true
-          # The release body must be the tag's annotated message. Two known
-          # failure modes, both hit in practice:
-          #   - generate_release_notes: true replaces the message with a bare
-          #     commit list (v0.4.3),
-          #   - re-running the publish job on an existing release leaves the
-          #     empty default body in place (v0.4.4).
-          # If the release page ever shows an empty body again, fix it with:
-          #   git tag -l v<ver> --format='%(contents)'   -> the intended body
-          #   PATCH /repos/<owner>/<repo>/releases/<id>  body: <that message>
+          # The release body must be the tag's annotated message, so the body
+          # is written from `git tag -l` above. Never re-enable generated
+          # notes: it replaces the message with a bare commit list and leaves
+          # the release page bodyless on re-runs.
           generate_release_notes: false

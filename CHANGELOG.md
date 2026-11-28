@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Release binaries are built on native runners: Linux ARM64 on
+  `ubuntu-24.04-arm` and macOS Intel on `macos-15-intel`. Every binary's
+  architecture is verified before it is uploaded, so a mislabeled asset now
+  fails the release instead of reaching users. Release notes are taken from
+  the annotated tag message, and an existing release can be rebuilt from the
+  default branch without moving its tag.
+
 ## [0.6.0] - 2026-11-28
 
 ### Added
