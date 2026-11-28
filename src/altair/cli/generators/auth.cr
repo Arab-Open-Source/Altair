@@ -38,6 +38,9 @@ module Altair
           if csrf = ensure_csrf_protection
             paths << csrf
           end
+          if mail = ensure_mail_configuration
+            paths << mail
+          end
           paths << write_sessions_controller
           paths << write_registrations_controller
           paths << write_passwords_controller
@@ -63,6 +66,42 @@ module Altair
           content = content.insert(index, "  protect_from_forgery\n")
           File.write(path, content)
           Base.announce(path)
+        end
+
+        # Adds the mail configuration used by the password-reset controller
+        # to projects generated before mail support existed.
+        private def ensure_mail_configuration : Path?
+          path = Path.new("src/config/application.cr")
+          return unless File.exists?(path)
+          content = File.read(path)
+          return path if content.includes?("Altair::Mail.configure")
+          content = content.rstrip + "\n\n" + mail_configuration + "\n"
+          File.write(path, content)
+          Base.announce(path)
+        end
+
+        private def mail_configuration : String
+          String.build do |io|
+            io << "Altair::Mail.configure do |mail|\n"
+            io << "  mail.from = ENV[\"MAIL_FROM\"]? || \"no-reply@example.com\"\n"
+            io << "  if Altair.env.production?\n"
+            io << "    tls = case ENV[\"SMTP_TLS\"]?.try(&.downcase)\n"
+            io << "          when \"starttls\" then :starttls\n"
+            io << "          when \"implicit\", \"ssl\" then :implicit\n"
+            io << "          else :none\n"
+            io << "          end\n"
+            io << "    mail.adapter = Altair::Mail::SMTPAdapter.new(\n"
+            io << "      ENV[\"SMTP_HOST\"]? || \"localhost\",\n"
+            io << "      port: (ENV[\"SMTP_PORT\"]? || \"25\").to_i,\n"
+            io << "      username: ENV[\"SMTP_USERNAME\"]?,\n"
+            io << "      password: ENV[\"SMTP_PASSWORD\"]?,\n"
+            io << "      tls: tls\n"
+            io << "    )\n"
+            io << "  else\n"
+            io << "    mail.adapter = Altair::Mail::FileAdapter.new(Path[\"./tmp/mail\"])\n"
+            io << "  end\n"
+            io << "end\n"
+          end
         end
 
         private def write_model : Path
