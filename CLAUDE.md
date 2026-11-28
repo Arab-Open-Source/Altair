@@ -6,12 +6,11 @@ before touching the codebase.
 
 ## The short version
 
-- **Status:** Altair 0.5.0 (2026-11-27), Crystal 1.22.3, gcry 0.40.0. The
-  current unreleased branch adds production-readiness Step 5 and the Step 5.5
-  documentation reconciliation. Phases 0–8 and 10 are complete; Phase 9 (CLI
-  ergonomics) is in progress (hot reload shipped). Full suite with Redis and
-  PostgreSQL: 1114 examples, 0 failures, 5 pending; randomized record suite:
-  376 examples, 0 failures, 5 pending.
+- **Status:** Altair 0.6.0 (2026-11-28), Crystal 1.22.3, gcry 0.40.0.
+  Phases 0–8 and 10 are complete; Phase 9 (CLI ergonomics) is in progress
+  (hot reload shipped). Production-readiness Steps 5, 5.5 and 6 are complete.
+  Full suite with Redis and PostgreSQL: 1185 examples, 0 failures, 5 pending;
+  randomized record suite: 376 examples, 0 failures, 5 pending.
 - **Contract:** specs from day one, never skip a phase's exit criterion,
   never mention "Rails" in the repo, no emojis, no obvious comments.
 - **Plan:** `ROADMAP.md` holds the phase table + exit criteria; detailed

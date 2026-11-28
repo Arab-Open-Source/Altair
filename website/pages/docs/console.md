@@ -8,7 +8,7 @@ On `altair server` the console shows:
 
 ```
 ╭──────────────────────────────────────────────╮
-│                Altair v0.5.0                 │
+│                Altair v0.6.0                 │
 ├──────────────────────────────────────────────┤
 │ Environment   Development                    │
 │ Address       http://localhost:3000          │

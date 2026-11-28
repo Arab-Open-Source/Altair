@@ -71,6 +71,7 @@ matches its source. The install is deliberately cautious:
 | `altair g model <Name> [column:type ...]` | A model file and its table. |
 | `altair g migration Create<Table> [column:type ...]` | A timestamped migration. |
 | `altair g controller <Name>` | A controller and its views. |
+| `altair g auth [User]` | Full auth stack: User model (`password_auth`, unique email), migration, sessions/registrations/passwords controllers and views, plus login, registration, logout and password-reset routes. |
 | `altair docs [topic ...] [--list] [--open] [--refresh]` | List or print curated guides offline; extra words narrow to a heading; `--open` opens the published page; `--refresh` updates `.altair/cache/` and `.altair/bundle.yml` inside a project. |
 | `altair examples [name ...] [--copy[=name]]` | List or read curated starter examples offline; `--copy` / `--copy=all` copies into `examples/altair/` inside a project. |
 | `altair install [--dir DIR] [--force]` | Install the binary onto `PATH`. |

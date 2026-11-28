@@ -212,6 +212,12 @@ ALTAIR_TEST_PG_URL=postgres://postgres:postgres@localhost:5433/altair_test \
   crystal spec spec/record -- --order random
 ```
 
+The security surfaces have their own focused specs:
+
+```bash
+crystal spec spec/auth spec/mail spec/webhooks
+```
+
 Do not run the full suite and the randomized record suite in parallel
 against the same PostgreSQL instance; they contend for the same database and
 produce misleading failures.

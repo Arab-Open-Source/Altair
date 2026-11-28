@@ -22,7 +22,9 @@ const meta = {
   "docs/record": { title: "Record (ORM) guide — Altair", description: "Models, migrations, validations, callbacks and associations in Altair::Record." },
   "docs/sessions": { title: "Sessions and auth guide — Altair", description: "Signed-cookie sessions, flash messages, CSRF protection and login helpers in Altair." },
   "docs/configuration": { title: "Configuration guide — Altair", description: "Altair configuration: .env, config/database.yml, per-environment settings and the config object." },
-  "docs/security": { title: "Security guide — Altair", description: "Default security headers, CORS and request ids: the security middleware that ships with Altair." },
+  "docs/security": { title: "Security guide — Altair", description: "Cookies, CSRF, password hashing, JWT, CORS, rate limits, upload caps and log redaction in Altair." },
+  "docs/mail": { title: "Mail guide — Altair", description: "Altair::Mail with Test, File and SMTP adapters, TLS options and header-injection protection." },
+  "docs/webhooks": { title: "Webhooks guide — Altair", description: "Verify signed webhook deliveries with constant-time comparison, timestamp tolerance and replay protection." },
   "docs/uploads": { title: "Uploads guide — Altair", description: "Multipart form uploads: reading files from params and saving them with Altair." },
   "docs/console": { title: "Console guide — Altair", description: "Development console: boot banner, request log, colors and slow-request highlighting." },
   "docs/testing": { title: "Testing guide — Altair", description: "Testing Altair applications with Altair::Test helpers." },
@@ -49,6 +51,8 @@ const docsNav = [
     { page: "docs/sessions", title: "Sessions and auth" },
     { page: "docs/configuration", title: "Configuration" },
     { page: "docs/security", title: "Security" },
+    { page: "docs/mail", title: "Mail" },
+    { page: "docs/webhooks", title: "Webhooks" },
     { page: "docs/uploads", title: "Uploads" },
     { page: "docs/console", title: "Console" },
     { page: "docs/testing", title: "Testing" },
@@ -77,6 +81,8 @@ const icons = {
   "docs/sessions": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg>',
   "docs/configuration": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v4"/><path d="M12 19v4"/><path d="M4.22 4.22l2.83 2.83"/><path d="M16.97 16.97l2.83 2.83"/><path d="M1 12h4"/><path d="M19 12h4"/><path d="M4.22 19.78l2.83-2.83"/><path d="M16.97 7.03l2.83-2.83"/></svg>',
   "docs/security": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  "docs/mail": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22 6 12 13 2 6"/></svg>',
+  "docs/webhooks": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 16.98h1a4 4 0 0 0 .12-7.99 6 6 0 0 0-11.6-1.2A4.5 4.5 0 0 0 6 16.98h1"/><path d="M12 12v9"/><path d="M9 18l3 3 3-3"/></svg>',
   "docs/uploads": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
   "docs/console": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
   "docs/testing": '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
@@ -216,7 +222,8 @@ function activeTokens(page) {
   if (page === "docs/index") tokens.docs_active = ' class="is-active" aria-current="page"';
   if (page === "docs/routing" || page === "docs/controllers" || page === "docs/views" ||
       page === "docs/record" || page === "docs/sessions" || page === "docs/configuration" ||
-      page === "docs/security" || page === "docs/uploads") {
+      page === "docs/security" || page === "docs/mail" || page === "docs/webhooks" ||
+      page === "docs/uploads") {
     tokens.routing_active = ' class="is-active" aria-current="page"';
   }
   if (page === "docs/install") tokens.install_active = ' class="is-active" aria-current="page"';
@@ -321,7 +328,7 @@ const indexHtml = render("index");
 writeFileSync(join(root, "index.html"), indexHtml);
 
 mkdirSync(join(root, "docs"), { recursive: true });
-const pages = ["index", "install", "usage", "update", "features", "cli", "routing", "controllers", "views", "record", "sessions", "configuration", "security", "uploads", "console", "testing", "benchmarks", "deployment", "read_replicas", "observability", "docs_and_examples"];
+const pages = ["index", "install", "usage", "update", "features", "cli", "routing", "controllers", "views", "record", "sessions", "configuration", "security", "mail", "webhooks", "uploads", "console", "testing", "benchmarks", "deployment", "read_replicas", "observability", "docs_and_examples"];
 
 // Search index: one entry per page plus one per section (h2/h3).
 const searchIndex = [];

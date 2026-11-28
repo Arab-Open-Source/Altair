@@ -13,6 +13,9 @@ altair update [--check] [--force]
 into `examples/altair/`. `ALTAIR_PATH` and `ALTAIR_DATABASE` supply the same
 defaults as the flags.
 
+`altair g auth` writes registration/login/logout plus the password-reset
+flow (`/password/new`, `/password/edit`) and CSRF-protected forms.
+
 ## Project commands
 
 From inside a generated project, or through the standalone binary (which

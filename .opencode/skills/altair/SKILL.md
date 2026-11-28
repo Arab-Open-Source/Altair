@@ -18,12 +18,11 @@ summary is the quick orientation; read `AGENTS.md` before deep work.
 
 ## Where the project stands
 
-Altair 0.5.0 (2026-11-27) requires Crystal 1.22.3 and uses gcry 0.40.0.
+Altair 0.6.0 (2026-11-28) requires Crystal 1.22.3 and uses gcry 0.40.0.
 Phases 0–8 and 10 are complete; Phase 9 (CLI ergonomics) is in progress —
 hot reload shipped, remaining: destroy, job generator, `db:status`,
-assets/jobs helpers and project-command help. The current unreleased branch
-completes production-readiness Step 5 and the Step 5.5 documentation
-reconciliation.
+assets/jobs helpers and project-command help. Production-readiness Steps 5,
+5.5 and 6 are complete.
 `examples/blog` is the persistence demo; `examples/read_replica_postgres` is
 the streaming-standby demo. Smart error pages (404 route suggestions, 405
 `_method` hints, 500 diagnostics) already shipped. The router kept growing
@@ -62,7 +61,7 @@ polymorphic associations, cache, storage, Cable, Redis, API mode, admin
 generation, structured logs and observability. Read replicas
 (`config.db_replica_url`, `on_primary`, failover/recovery, target metrics)
 are experimental.
-Full suite with Redis and PostgreSQL: **1114 examples, 0 failures, 0 errors,
+Full suite with Redis and PostgreSQL: **1185 examples, 0 failures, 0 errors,
 5 pending**; randomized record suite: **376 examples, 0 failures, 0 errors,
 5 pending**.
 The record layer shipped a post-Phase-4 performance wave: `find_each`
@@ -150,7 +149,9 @@ record/      Adapter, SQLite3, Connection, Schema, migrations, N+1 detector
 view/        ECR templates, layouts, partials, helpers, htmx layer
 rendering/   Renderers (html, json, text, fragment)
 cli/         dispatcher, project commands, generators, watcher, bundle/docs/examples
-auth/        password_auth, PBKDF2 hasher, JWT
+auth/        password_auth, PBKDF2 hasher, JWT, password reset
+mail/        message + test/file/SMTP adapters
+webhooks/    HMAC signatures, replay cache, verifier
 assets/      fingerprint assets/ -> public/assets/ + manifest
 jobs/        typed jobs, lazy queue, worker
 cache/       MemoryStore / RedisStore + Altair.cache
@@ -184,8 +185,9 @@ nothing is written into `lib/`.
 ## Testing
 
 ```bash
-crystal spec                              # full suite (1114 examples, 5 pending with Redis/PG)
+crystal spec                              # full suite (1185 examples, 5 pending with Redis/PG)
 crystal spec spec/record -- --order random  # CI randomized record job
+crystal spec spec/auth spec/mail spec/webhooks  # security surfaces
 crystal tool format --check src spec examples bundle
 crystal run lib/ameba/bin/ameba.cr -- src spec examples bundle --format silent
 scripts/check_examples.sh                 # bundled starters vs generated project

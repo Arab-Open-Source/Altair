@@ -59,7 +59,7 @@ It prints the installed binary's SHA-256 digest so you can verify the copy match
 | `altair g scaffold <Name> [column:type ...]` | Model + migration + RESTful controller + ECR views + `resources` route + seeded `db/schema.cr`. |
 | `altair g model <Name> [column:type ...]` | A model file and its table. |
 | `altair g admin <Name>` | Namespaced admin controller with `require_login` + `namespace :admin` routes. |
-| `altair g auth [User]` | Full registration/login stack: User model (`password_auth`, unique email), migration with the unique index, sessions + registrations controllers, login/register views, and the `/login`, `/register`, `/logout` routes. |
+| `altair g auth [User]` | Full auth stack: User model (`password_auth`, unique email), migration with the unique index, sessions + registrations + passwords controllers and their views. Routes: login (`GET /login`, `POST /login`, `DELETE /logout`), registration (`GET /register`, `POST /register`) and password reset (`GET /password/new`, `POST /password`, `GET /password/edit`, `PATCH /password`). |
 
 | `altair g migration Create<Table> [column:type ...]` | A timestamped migration. |
 | `altair g controller <Name>` | A controller and its views. |
@@ -71,6 +71,12 @@ It prints the installed binary's SHA-256 digest so you can verify the copy match
 | `altair help` | Print usage. |
 
 Column specs take a type after a colon and default to `string`: `title:string body:text price:float published:boolean`.
+
+Generated auth forms include the `_csrf` token, and the generator adds
+`protect_from_forgery` to an existing `ApplicationController` if needed. The
+reset flow uses one-time SHA-256 token digests with a 30-minute expiry and
+sends mail through [Altair::Mail](/docs/mail.html); see
+[Sessions and auth](/docs/sessions.html) for the whole flow.
 
 ## Inside a generated project
 
