@@ -117,7 +117,9 @@
   }
 
   function indexUrl() {
-    return rootPrefix + "assets/search-index.json";
+    var meta = document.querySelector('meta[name="build-id"]');
+    var build = meta ? meta.getAttribute("content") : "";
+    return rootPrefix + "assets/search-index.json" + (build ? "?v=" + build : "");
   }
 
   function loadIndex() {

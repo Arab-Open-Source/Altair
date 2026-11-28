@@ -14,6 +14,7 @@ const assetVersion = createHash("sha256")
   .update(readFileSync(join(root, "assets/js/docs.js")))
   .digest("hex")
   .slice(0, 10);
+const buildId = Date.now().toString(36);
 
 const meta = {
   "index": { title: "Altair — batteries-included web framework for Crystal", description: "Altair is a batteries-included web framework for Crystal: routing, controllers, views, an ORM, generators and a CLI." },
@@ -321,6 +322,7 @@ function render(page) {
     .replaceAll("{{og_url}}", canonical)
     .replaceAll("{{og_type}}", page.startsWith("docs/") ? "article" : "website")
     .replaceAll("{{asset_version}}", assetVersion)
+    .replaceAll("{{build_id}}", buildId)
     .replaceAll("{{docs_layout}}", docsLayout)
     .replaceAll("{{home_active}}", tokens.home_active)
     .replaceAll("{{docs_active}}", tokens.docs_active)
