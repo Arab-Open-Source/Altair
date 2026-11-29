@@ -1,0 +1,91 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/jetbrains-mono';
+
+import '../styles/tokens.css';
+import '../styles/global.css';
+import '../styles/docs.css';
+
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import SearchDialog from '../components/SearchDialog.astro';
+import type { DocEntry } from '../data/docs';
+import { BASE_URL } from '../data/site';
+
+interface Props {
+  title : string;
+  description : string;
+  currentDoc? : string;
+  groups? : Array<{ heading : string; docs : DocEntry[] }>;
+  robots?: string;
+  ogType?: 'website' | 'article';
+}
+
+const {
+  title,
+  description,
+  currentDoc,
+  groups = [],
+  robots,
+  ogType = 'website',
+} = Astro.props;
+
+const base = BASE_URL;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const ogImage = new URL(`${base}img/logo.png`, Astro.site).href;
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    {robots && <meta name="robots" content={robots} />}
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fbfaf8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1624" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content="Altair" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content="Altair logo" />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <link rel="canonical" href={canonical} />
+    <title>{title}</title>
+    <link rel="icon" href={`${base}favicon.png`} type="image/png" />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('altair-theme');
+          const theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch {}
+      })();
+    </script>
+  </head>
+  <body class={groups.length > 0 ? 'has-docs-nav' : 'has-site-nav'}>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <SiteHeader currentPath={Astro.url.pathname} currentDoc={currentDoc} groups={groups} />
+    <main class="site-main" id="main-content">
+      <slot />
+    </main>
+    <SiteFooter />
+    <SearchDialog />
+    <style is:global>
+      html,
+      body {
+        overflow-x: clip;
+      }
+    </style>
+    <script>
+      import '../scripts/client.ts';
+    </script>
+  </body>
+</html>

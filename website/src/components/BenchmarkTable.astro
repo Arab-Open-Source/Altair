@@ -1,0 +1,60 @@
+---
+// waive 26b: this component has no form controls; link active feedback is defined globally.
+import Icon from './Icon.astro';
+import { docHref } from '../data/docs';
+import { BASE_URL } from '../data/site';
+
+const rows = [
+  { name: 'Altair', logo: 'crystal.svg', write: '13,981', writeP99: '13.8 ms', writeMax: '25.2 ms', read: '13,619', readP99: '16.6 ms', altair: true },
+  { name: 'Fiber (Go)', logo: 'go.svg', write: '20,300', writeP99: '9.8 ms', writeMax: '36.8 ms', read: '18,990', readP99: '12.1 ms', altair: false },
+  { name: 'Express', logo: 'nodejs.svg', write: '8,074', writeP99: '23.2 ms', writeMax: '65.5 ms', read: '7,671', readP99: '28.0 ms', altair: false },
+  { name: 'Ruby full-stack', logo: 'ruby.svg', write: '2,213', writeP99: '407.0 ms', writeMax: '1,072 ms', read: '2,975', readP99: '313.6 ms', altair: false },
+];
+---
+
+<section class="section benchmark-section" aria-labelledby="benchmark-title">
+  <div class="shell">
+    <div class="section-intro">
+      <h2 id="benchmark-title">Measured under real load</h2>
+      <p>100 VUs, 60 seconds, identical PostgreSQL CRUD.</p>
+    </div>
+
+    <div class="benchmark-layout">
+      <div class="benchmark-summary">
+        <p class="benchmark-figure">13,981 <span>write req/s</span></p>
+        <p class="benchmark-figure">13,619 <span>read req/s</span></p>
+        <p class="benchmark-method">20 connections, 6 workers. Altair has the tightest write maximum.</p>
+        <a class="text-link" href={docHref('benchmarks')}>Full methodology <Icon name="arrowRight" size={16} /></a>
+      </div>
+
+      <div class="table-scroll">
+        <table class="benchmark-table">
+          <thead>
+            <tr>
+              <th scope="col">Framework</th>
+              <th scope="col">Write req/s</th>
+              <th scope="col">Write p99</th>
+              <th scope="col">Write max</th>
+              <th scope="col">Read req/s</th>
+              <th scope="col">Read p99</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr class={row.altair ? 'is-altair' : undefined}>
+                <th scope="row"><img src={`${BASE_URL}img/logos/${row.logo}`} alt="" width="20" height="20" />{row.name}</th>
+                <td>{row.write}</td>
+                <td>{row.writeP99}</td>
+                <td>{row.writeMax}</td>
+                <td>{row.read}</td>
+                <td>{row.readP99}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <p class="benchmark-note">Historical gcry 0.38.0 session; current release uses 0.40.0.</p>
+  </div>
+</section>

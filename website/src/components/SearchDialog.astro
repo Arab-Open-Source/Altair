@@ -1,0 +1,33 @@
+---
+import Icon from './Icon.astro';
+---
+
+<dialog class="search-dialog" id="search-dialog" data-search-dialog aria-labelledby="search-title">
+  <div class="search-panel">
+    <h2 class="sr-only" id="search-title">Search documentation</h2>
+    <div class="search-input-row">
+      <Icon name="search" size={19} />
+      <input
+        type="search"
+        data-search-input
+        placeholder="Search guides, references and commands"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="Search documentation"
+        aria-controls="search-results"
+        aria-expanded="false"
+        role="combobox"
+      />
+      <button class="search-close" type="button" data-search-close aria-label="Close search">
+        <Icon name="close" size={17} />
+      </button>
+    </div>
+    <div class="search-results" id="search-results" data-search-results role="listbox" aria-label="Search results">
+      <p class="search-empty">Type at least two characters to search.</p>
+    </div>
+    <div class="search-footer">
+      <span>Use arrow keys and Enter to open a result.</span>
+      <kbd>Esc</kbd>
+    </div>
+  </div>
+</dialog>

@@ -1,0 +1,46 @@
+---
+import Icon from './Icon.astro';
+import { docHref } from '../data/docs';
+
+const features = [
+  { slug: 'routing', icon: 'routing', title: 'Routing', text: 'Typed routes, resources and helpers.' },
+  { slug: 'controllers', icon: 'controllers', title: 'Controllers', text: 'Params, callbacks and rendering.' },
+  { slug: 'views', icon: 'views', title: 'Views', text: 'Escaped ECR, layouts and forms.' },
+  { slug: 'sessions', icon: 'sessions', title: 'Sessions and auth', text: 'Cookies, CSRF and generated auth.' },
+  { slug: 'security', icon: 'security', title: 'Security', text: 'PBKDF2, JWT and safe defaults.' },
+  { slug: 'cli', icon: 'cli', title: 'CLI and generators', text: 'Scaffolds, migrations and commands.' },
+  { slug: 'deployment', icon: 'deployment', title: 'Deployment', text: 'Docker, Compose and non-root runtime.' },
+];
+---
+
+<section class="section shell" aria-labelledby="stack-title">
+  <div class="section-intro">
+    <h2 id="stack-title">One framework. The whole stack.</h2>
+    <p>One typed stack, from routes to production.</p>
+  </div>
+
+  <div class="feature-index">
+    <a class="feature-primary" href={docHref('record')}>
+      <span class="feature-icon"><Icon name="record" size={24} /></span>
+      <h3>Record</h3>
+      <p>SQLite and PostgreSQL, migrations, validations, callbacks and batched associations.</p>
+      <pre><code>class Post &lt; Altair::Record::Model
+  table :posts
+end</code></pre>
+      <span class="feature-more">Read the ORM guide <Icon name="arrowRight" size={16} /></span>
+    </a>
+
+    <div class="feature-list">
+      {features.map((feature) => (
+        <a class="feature-row" href={docHref(feature.slug)}>
+          <span class="feature-icon"><Icon name={feature.icon} size={20} /></span>
+          <span class="feature-row-copy">
+            <strong>{feature.title}</strong>
+            <span>{feature.text}</span>
+          </span>
+          <Icon class="feature-arrow" name="arrowRight" size={17} />
+        </a>
+      ))}
+    </div>
+  </div>
+</section>

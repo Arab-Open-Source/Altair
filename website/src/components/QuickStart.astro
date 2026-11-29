@@ -1,0 +1,87 @@
+---
+import Icon from './Icon.astro';
+
+const steps = [
+  {
+    label: 'Install',
+    id: 'quickstart-install',
+    code: [
+      ['prompt', '$'],
+      ['cmd', 'curl -fsSL https://github.com/Arab-Open-Source/Altair/releases/latest/download/install.sh | sh'],
+      ['comment', '# verifies SHA-256 and installs to ~/.local/bin'],
+      ['prompt', '$'],
+      ['cmd', 'altair --version'],
+      ['out', 'Altair 0.6.0'],
+    ],
+  },
+  {
+    label: 'Scaffold',
+    id: 'quickstart-scaffold',
+    code: [
+      ['prompt', '$'],
+      ['cmd', 'altair new blog'],
+      ['prompt', '$'],
+      ['cmd', 'cd blog && shards install'],
+      ['prompt', '$'],
+      ['cmd', 'altair g scaffold Post title:string body:text'],
+      ['comment', '# model, migration, controller, views and routes'],
+    ],
+  },
+  {
+    label: 'Run',
+    id: 'quickstart-run',
+    code: [
+      ['prompt', '$'],
+      ['cmd', 'altair db:migrate && altair server'],
+      ['out', 'Listening on http://localhost:3000'],
+      ['comment', '# posts persist across restarts'],
+    ],
+  },
+];
+---
+
+<section class="quickstart" data-quickstart aria-label="Quick start">
+  <div class="quickstart-head">
+    <span class="quickstart-label">Quick start</span>
+    <div class="quickstart-tabs" role="tablist" aria-label="Quick start steps">
+      {steps.map((step, index) => (
+        <button
+          type="button"
+          role="tab"
+          id={`${step.id}-tab`}
+          aria-controls={step.id}
+          aria-selected={index === 0 ? 'true' : 'false'}
+          tabindex={index === 0 ? 0 : -1}
+          data-quickstart-tab={index}
+        >
+          {step.label}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <div class="quickstart-panels">
+    {steps.map((step, index) => (
+      <div
+        class="quickstart-panel"
+        id={step.id}
+        role="tabpanel"
+        aria-labelledby={`${step.id}-tab`}
+        data-quickstart-panel={index}
+        data-active={index === 0 ? 'true' : undefined}
+      >
+        <pre><code set:html={step.code.map(([kind, text]) => (
+          `<span class="line ${kind}"><span class="prompt-mark">${kind === 'prompt' ? '$' : ''}</span>${kind === 'prompt' ? '' : text}</span>`
+        )).join('\n')}></code></pre>
+      </div>
+    ))}
+  </div>
+
+  <div class="quickstart-foot">
+    <span>Three commands from install to a running app.</span>
+    <button class="code-copy" type="button" data-quickstart-copy aria-label="Copy active quick start step">
+      <Icon name="copy" size={15} />
+      <span>Copy</span>
+    </button>
+  </div>
+</section>

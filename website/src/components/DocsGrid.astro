@@ -1,0 +1,29 @@
+---
+import Icon from './Icon.astro';
+import { docHref } from '../data/docs';
+
+const guides = [
+  { slug: 'install', icon: 'install', title: 'Install', text: 'Verified one-command setup.' },
+  { slug: 'usage', icon: 'usage', title: 'Usage', text: 'Scaffold and run.' },
+  { slug: 'routing', icon: 'routing', title: 'Guides', text: 'Routing, ORM, auth and security.' },
+  { slug: 'cli', icon: 'cli', title: 'CLI reference', text: 'Commands and generators.' },
+];
+---
+
+<section class="section shell docs-entry" aria-labelledby="docs-title">
+  <div class="section-intro">
+    <h2 id="docs-title">Start with the docs</h2>
+    <p>Install, scaffold and keep the reference close.</p>
+  </div>
+
+  <div class="docs-grid">
+    {guides.map((guide) => (
+      <a class="docs-card" href={docHref(guide.slug)}>
+        <span class="docs-card-icon"><Icon name={guide.icon} size={22} /></span>
+        <h3>{guide.title}</h3>
+        <p>{guide.text}</p>
+        <Icon class="docs-card-arrow" name="arrowRight" size={17} />
+      </a>
+    ))}
+  </div>
+</section>
