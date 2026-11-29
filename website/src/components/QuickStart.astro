@@ -1,15 +1,21 @@
 ---
 import Icon from './Icon.astro';
 
+function escapeHtml(value : string) : string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 const steps = [
   {
     label: 'Install',
     id: 'quickstart-install',
     code: [
-      ['prompt', '$'],
-      ['cmd', 'curl -fsSL https://github.com/Arab-Open-Source/Altair/releases/latest/download/install.sh | sh'],
+      ['cmd', 'repo=https://github.com/Arab-Open-Source/Altair'],
+      ['cmd', 'curl -fsSL "$repo/releases/latest/download/install.sh" | sh'],
       ['comment', '# verifies SHA-256 and installs to ~/.local/bin'],
-      ['prompt', '$'],
       ['cmd', 'altair --version'],
       ['out', 'Altair 0.6.0'],
     ],
@@ -18,11 +24,8 @@ const steps = [
     label: 'Scaffold',
     id: 'quickstart-scaffold',
     code: [
-      ['prompt', '$'],
       ['cmd', 'altair new blog'],
-      ['prompt', '$'],
       ['cmd', 'cd blog && shards install'],
-      ['prompt', '$'],
       ['cmd', 'altair g scaffold Post title:string body:text'],
       ['comment', '# model, migration, controller, views and routes'],
     ],
@@ -31,7 +34,6 @@ const steps = [
     label: 'Run',
     id: 'quickstart-run',
     code: [
-      ['prompt', '$'],
       ['cmd', 'altair db:migrate && altair server'],
       ['out', 'Listening on http://localhost:3000'],
       ['comment', '# posts persist across restarts'],
@@ -42,7 +44,7 @@ const steps = [
 
 <section class="quickstart" data-quickstart aria-label="Quick start">
   <div class="quickstart-head">
-    <span class="quickstart-label">Quick start</span>
+    <span class="quickstart-label"><Icon name="cli" size={16} />Quick start</span>
     <div class="quickstart-tabs" role="tablist" aria-label="Quick start steps">
       {steps.map((step, index) => (
         <button
@@ -68,17 +70,18 @@ const steps = [
         role="tabpanel"
         aria-labelledby={`${step.id}-tab`}
         data-quickstart-panel={index}
+        data-quickstart-copy-text={step.code.map(([, text]) => text).join('\n')}
         data-active={index === 0 ? 'true' : undefined}
       >
         <pre><code set:html={step.code.map(([kind, text]) => (
-          `<span class="line ${kind}"><span class="prompt-mark">${kind === 'prompt' ? '$' : ''}</span>${kind === 'prompt' ? '' : text}</span>`
+          `<span class="line ${kind}">${kind === 'cmd' ? '<span class="prompt-mark">$</span>' : ''}${escapeHtml(text)}</span>`
         )).join('\n')}></code></pre>
       </div>
     ))}
   </div>
 
   <div class="quickstart-foot">
-    <span>Three commands from install to a running app.</span>
+    <span>Install, scaffold and run.</span>
     <button class="code-copy" type="button" data-quickstart-copy aria-label="Copy active quick start step">
       <Icon name="copy" size={15} />
       <span>Copy</span>

@@ -37,7 +37,7 @@ if (root) {
   }
 
   copyButton?.addEventListener('click', async () => {
-    const code = panels[active]?.querySelector('code')?.textContent ?? '';
+    const code = panels[active]?.dataset.quickstartCopyText ?? panels[active]?.querySelector('code')?.textContent ?? '';
     const label = copyButton.querySelector('span');
     try {
       await copyText(code);
