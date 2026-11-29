@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Website: tightened the quick-start panel, aligned shell prompts, removed
+  horizontal scrolling and gave the active step the brand accent.
 - Website: migrated to Astro with typed content collections, a code-first
   landing page, self-hosted fonts, preserved documentation routes, search,
   theme switching and GitHub Pages deployment from `website/dist`.
