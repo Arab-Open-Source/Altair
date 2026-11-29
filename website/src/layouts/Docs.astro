@@ -1,0 +1,105 @@
+---
+import { render } from 'astro:content';
+import Base from './Base.astro';
+import Icon from '../components/Icon.astro';
+import { docHref, type DocEntry } from '../data/docs';
+
+interface Props {
+  entry : DocEntry;
+  groups : Array<{ heading : string; docs : DocEntry[] }>;
+  previous : DocEntry | null;
+  next : DocEntry | null;
+  position : number;
+  total : number;
+}
+
+const { entry, groups, previous, next, position, total } = Astro.props;
+const { Content, headings } = await render(entry);
+const toc = headings.filter((heading) => heading.depth >= 2 && heading.depth <= 3);
+const editUrl = `https://github.com/Arab-Open-Source/Altair/edit/main/website/src/content/docs/${entry.id}.md`;
+---
+
+<Base
+  title={`${entry.data.title} — Altair`}
+  description={entry.data.description}
+  currentDoc={entry.id}
+  groups={groups}
+  ogType="article"
+>
+  <div class={`docs-layout shell${toc.length === 0 ? ' no-toc' : ''}`} data-docs-page>
+    <aside class="docs-sidebar" aria-label="Documentation">
+      <nav>
+        {groups.map((group) => (
+          <section class="sidebar-group">
+            <h2>{group.heading}</h2>
+            <ul>
+              {group.docs.map((doc) => (
+                <li>
+                  <a href={docHref(doc.id)} class={doc.id === entry.id ? 'is-active' : undefined} aria-current={doc.id === entry.id ? 'page' : undefined}>
+                    <Icon name={doc.data.icon} size={17} />
+                    <span>{doc.data.nav_title}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </nav>
+    </aside>
+
+    <article class="docs-content">
+      <div class="reading-progress" aria-hidden="true"><span class="reading-progress-bar" data-reading-progress></span></div>
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href={docHref('index')}>Docs</a>
+        <span aria-hidden="true">/</span>
+        <span>{entry.data.group}</span>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{entry.data.nav_title}</span>
+      </nav>
+
+      <Content />
+
+      <div class="docs-footer-meta">
+        <span>Found a mistake?</span>
+        <a href={editUrl} rel="noopener noreferrer">Edit this page on GitHub</a>
+      </div>
+
+      {
+        total > 0 && (
+          <nav class="docs-pager" aria-label="Documentation pages">
+            <span class="pager-progress">Page {position} of {total}</span>
+            <div class="pager-links">
+              {previous ? (
+                <a class="pager-card" href={docHref(previous.id)} rel="prev">
+                  <Icon name="arrowLeft" size={17} />
+                  <span><small>Previous</small><strong>{previous.data.nav_title}</strong></span>
+                </a>
+              ) : <span></span>}
+              {next ? (
+                <a class="pager-card pager-next" href={docHref(next.id)} rel="next">
+                  <span><small>Next</small><strong>{next.data.nav_title}</strong></span>
+                  <Icon name="arrowRight" size={17} />
+                </a>
+              ) : <span></span>}
+            </div>
+          </nav>
+        )
+      }
+    </article>
+
+    {
+      toc.length > 0 && (
+        <aside class="docs-toc" aria-label="On this page">
+          <p>On this page</p>
+          <ul>
+            {toc.map((heading) => (
+              <li class={heading.depth === 3 ? 'toc-h3' : undefined}>
+                <a href={`#${heading.slug}`}>{heading.text}</a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )
+    }
+  </div>
+</Base>

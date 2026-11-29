@@ -1,0 +1,82 @@
+---
+import Icon from './Icon.astro';
+import { docHref } from '../data/docs';
+import { BASE_URL, HOME_URL } from '../data/site';
+
+const base = BASE_URL;
+const columns = [
+  {
+    heading: 'Start',
+    links: [
+      { label: 'Install', href: docHref('install') },
+      { label: 'Usage', href: docHref('usage') },
+      { label: 'Updating', href: docHref('update') },
+    ],
+  },
+  {
+    heading: 'Guides',
+    links: [
+      { label: 'Routing', href: docHref('routing') },
+      { label: 'Record (ORM)', href: docHref('record') },
+      { label: 'Security', href: docHref('security') },
+      { label: 'Mail', href: docHref('mail') },
+      { label: 'Webhooks', href: docHref('webhooks') },
+      { label: 'Testing', href: docHref('testing') },
+    ],
+  },
+  {
+    heading: 'Production',
+    links: [
+      { label: 'Deployment', href: docHref('deployment') },
+      { label: 'Read replicas', href: docHref('read_replicas') },
+      { label: 'Observability', href: docHref('observability') },
+      { label: 'Offline docs', href: docHref('docs_and_examples') },
+    ],
+  },
+  {
+    heading: 'Project',
+    links: [
+      { label: 'Source', href: 'https://github.com/Arab-Open-Source/Altair', external: true },
+      { label: 'Releases', href: 'https://github.com/Arab-Open-Source/Altair/releases', external: true },
+      { label: 'Benchmarks', href: docHref('benchmarks') },
+      { label: 'Implemented features', href: docHref('features') },
+    ],
+  },
+];
+---
+
+<footer class="site-footer">
+  <div class="footer-inner shell">
+    <div class="footer-brand-block">
+      <a class="brand footer-brand" href={HOME_URL}>
+        <img src={`${base}img/logo.png`} alt="" width="34" height="34" />
+        <span>Altair</span>
+      </a>
+      <p>The batteries-included Crystal web framework.</p>
+      <a class="footer-github" href="https://github.com/Arab-Open-Source/Altair" rel="noopener noreferrer">
+        <Icon name="github" size={18} />
+        <span>GitHub</span>
+      </a>
+    </div>
+
+    <div class="footer-columns">
+      {columns.map((column) => (
+        <nav class="footer-column" aria-label={column.heading}>
+          <h2>{column.heading}</h2>
+          <ul>
+            {column.links.map((link) => (
+              <li>
+                <a href={link.href} rel={link.external ? 'noopener noreferrer' : undefined}>{link.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))}
+    </div>
+  </div>
+
+  <div class="footer-bottom shell">
+    <span>Altair, the web framework for Crystal.</span>
+    <a href="https://github.com/Arab-Open-Source/Altair/blob/main/LICENSE" rel="noopener noreferrer">MIT licensed</a>
+  </div>
+</footer>

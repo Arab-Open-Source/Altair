@@ -1,0 +1,34 @@
+---
+import { getCollection, type CollectionEntry } from 'astro:content';
+import Docs from '../../layouts/Docs.astro';
+import { docGroups, orderedDocs, pagerFor } from '../../data/docs';
+
+export async function getStaticPaths() {
+  const docs = await getCollection('docs');
+  return docs.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+interface Props {
+  entry : CollectionEntry<'docs'>;
+}
+
+const { entry } = Astro.props;
+const docs = await getCollection('docs');
+const groups = docGroups(docs);
+const ordered = orderedDocs(docs.filter((doc) => doc.id !== 'index'));
+const pager = entry.id === 'index'
+  ? { previous: null, next: ordered[0] ?? null, position: 0, total: 0 }
+  : pagerFor(docs, entry.id);
+---
+
+<Docs
+  entry={entry}
+  groups={groups}
+  previous={pager.previous}
+  next={pager.next}
+  position={pager.position}
+  total={pager.total}
+/>

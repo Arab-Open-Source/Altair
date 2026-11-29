@@ -23,23 +23,19 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: website/package-lock.json
-      - name: Build site from markdown
+      - name: Build Astro site
         working-directory: website
         run: |
           npm ci
+          npm run check
           npm run build
-      - name: Stage site
-        run: |
-          mkdir -p _site
-          tar --exclude=node_modules -C website -cf - . | tar -C _site -xf -
-          rm -rf _site/node_modules
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: website/dist
 
   deploy:
     needs: build

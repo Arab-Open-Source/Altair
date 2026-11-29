@@ -1,0 +1,93 @@
+---
+import Icon from './Icon.astro';
+import { docHref, type DocEntry } from '../data/docs';
+import { BASE_URL, HOME_URL } from '../data/site';
+
+interface Props {
+  currentPath : string;
+  currentDoc? : string;
+  groups? : Array<{ heading : string; docs : DocEntry[] }>;
+}
+
+const { currentPath, currentDoc, groups = [] } = Astro.props;
+const base = BASE_URL;
+const docsUrl = `${base}docs/index.html`;
+const isDocs = currentPath.startsWith(docsUrl) || currentPath === docsUrl;
+const isBenchmarks = currentPath.includes('benchmarks');
+---
+
+<header class="site-header">
+  <nav class="site-nav shell" aria-label="Main navigation">
+    <a class="brand" href={HOME_URL} aria-label="Altair home">
+      <img src={`${base}img/logo.png`} alt="" width="32" height="32" />
+      <span>Altair</span>
+    </a>
+
+    <div class="nav-links">
+      <a href={HOME_URL} aria-current={currentPath === HOME_URL ? 'page' : undefined}>Home</a>
+      <a href={docsUrl} aria-current={isDocs && !isBenchmarks ? 'page' : undefined}>Docs</a>
+      <a href={docHref('routing')} aria-current={currentDoc === 'routing' ? 'page' : undefined}>Guides</a>
+      <a href={docHref('benchmarks')} aria-current={isBenchmarks ? 'page' : undefined}>Benchmarks</a>
+      <a href="https://github.com/Arab-Open-Source/Altair" rel="noopener noreferrer">GitHub</a>
+    </div>
+
+    <div class="nav-actions">
+      <button class="search-button" type="button" data-search-open aria-label="Search documentation" aria-haspopup="dialog" aria-controls="search-dialog">
+        <Icon name="search" size={17} />
+        <span>Search</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Switch color theme" aria-pressed="false">
+        <Icon class="sun-icon" name="sun" size={18} />
+        <Icon class="moon-icon" name="moon" size={18} />
+      </button>
+      <button class="icon-button nav-toggle" type="button" data-mobile-nav-open aria-label="Open navigation" aria-haspopup="dialog" aria-controls="mobile-nav-dialog">
+        <Icon name="menu" size={19} />
+      </button>
+    </div>
+  </nav>
+</header>
+
+<dialog class="mobile-nav-dialog" id="mobile-nav-dialog" data-mobile-nav aria-label="Navigation">
+  <div class="mobile-nav-panel">
+    <div class="mobile-nav-head">
+      <a class="brand" href={HOME_URL}>
+        <img src={`${base}img/logo.png`} alt="" width="30" height="30" />
+        <span>Altair</span>
+      </a>
+      <button class="icon-button" type="button" data-mobile-nav-close aria-label="Close navigation">
+        <Icon name="close" size={18} />
+      </button>
+    </div>
+
+    <nav class="mobile-nav-links" aria-label="Mobile navigation">
+      <a href={HOME_URL}>Home</a>
+      <a href={docsUrl}>Documentation</a>
+      <a href={docHref('routing')}>Guides</a>
+      <a href={docHref('benchmarks')}>Benchmarks</a>
+      <a href="https://github.com/Arab-Open-Source/Altair" rel="noopener noreferrer">GitHub</a>
+    </nav>
+
+    {
+      groups.length > 0 && (
+        <div class="mobile-doc-groups">
+          {groups.map((group) => (
+            <section>
+              <h2>{group.heading}</h2>
+              <ul>
+                {group.docs.map((entry) => (
+                  <li>
+                    <a href={docHref(entry.id)} aria-current={entry.id === currentDoc ? 'page' : undefined}>
+                      <Icon name={entry.data.icon} size={17} />
+                      <span>{entry.data.nav_title}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )
+    }
+  </div>
+</dialog>

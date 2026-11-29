@@ -1,0 +1,43 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import QuickStart from '../components/QuickStart.astro';
+import FeatureIndex from '../components/FeatureIndex.astro';
+import BenchmarkTable from '../components/BenchmarkTable.astro';
+import DocsGrid from '../components/DocsGrid.astro';
+import { docHref } from '../data/docs';
+---
+
+<Base
+  title="Altair — batteries-included web framework for Crystal"
+  description="Altair is a batteries-included web framework for Crystal: routing, controllers, views, an ORM, generators and a CLI."
+>
+  <section class="hero shell">
+    <div class="hero-copy">
+      <h1>The full web stack for <span>Crystal.</span></h1>
+      <p class="hero-lede">Routing, controllers, views, an ORM and generators with secure defaults.</p>
+      <div class="hero-actions">
+        <a class="button button-primary" href={docHref('install')}>Get started</a>
+        <a class="button button-secondary" href={docHref('routing')}>Read the guides</a>
+      </div>
+      <ul class="hero-facts" aria-label="Framework facts">
+        <li><strong>1185</strong><span>specs passing</span></li>
+        <li><strong>SQLite</strong><span>and PostgreSQL</span></li>
+        <li><strong>Linux</strong><span>macOS and Windows</span></li>
+      </ul>
+      <p class="hero-meta">
+        <span>MIT licensed</span>
+        <a href="https://github.com/Arab-Open-Source/Altair" rel="noopener noreferrer">
+          <Icon name="github" size={16} />
+          <span>GitHub</span>
+        </a>
+      </p>
+    </div>
+
+    <QuickStart />
+  </section>
+
+  <FeatureIndex />
+  <BenchmarkTable />
+  <DocsGrid />
+</Base>

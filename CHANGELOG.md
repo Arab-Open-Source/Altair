@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Website: migrated to Astro with typed content collections, a code-first
+  landing page, self-hosted fonts, preserved documentation routes, search,
+  theme switching and GitHub Pages deployment from `website/dist`.
 - Website: rebuilt for v0.6.0 with corrected middleware and mail facts, a
   404 page, sitemap/robots, content-hashed assets, a mobile navigation
   drawer, keyboard-accessible tabs and search, and WCAG contrast fixes.

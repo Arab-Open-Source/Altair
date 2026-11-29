@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { docHref } from '../data/docs';
+import { HOME_URL } from '../data/site';
+---
+
+<Base
+  title="Page not found — Altair"
+  description="The requested page does not exist. Browse the Altair documentation or search the guides."
+  robots="noindex"
+>
+  <section class="not-found shell">
+    <p class="not-found-code">404</p>
+    <h1>This page is outside the map.</h1>
+    <p>The link may be old. Restart from the docs or search.</p>
+    <div class="not-found-actions">
+      <a class="button button-primary" href={docHref('index')}>Open the docs</a>
+      <button class="button button-secondary" type="button" data-search-open>
+        <Icon name="search" size={17} />
+        <span>Search</span>
+      </button>
+    </div>
+    <a class="text-link" href={HOME_URL}>Back to the homepage <Icon name="arrowRight" size={16} /></a>
+  </section>
+</Base>
