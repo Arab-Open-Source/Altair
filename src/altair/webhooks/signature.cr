@@ -30,15 +30,27 @@ module Altair
       # `tolerance` are rejected; a header with several `v1` entries is
       # accepted when any one of them matches.
       def self.valid?(payload : String, header : String, secret : String, *, tolerance : Time::Span = DEFAULT_TOLERANCE, now : Time = Time.utc) : Bool
-        return false if secret.empty? || tolerance < Time::Span.zero
+        check(payload, header, secret, tolerance: tolerance, now: now).nil?
+      end
+
+      # Classifies `header` for `payload`: returns nil when valid, else
+      # `:missing_header`, `:expired` or `:bad_signature`. Every candidate
+      # digest is compared in constant time.
+      def self.check(payload : String, header : String?, secret : String, *, tolerance : Time::Span = DEFAULT_TOLERANCE, now : Time = Time.utc) : Symbol?
+        return :missing_header if header.nil? || header.empty?
+        return :bad_signature if secret.empty? || tolerance < Time::Span.zero
         fields = parse(header)
-        return false unless fields
+        return :bad_signature unless fields
 
         timestamp, signatures = fields
-        return false if (timestamp - now.to_unix).abs > tolerance.total_seconds
+        return :expired if (timestamp - now.to_unix).abs > tolerance.total_seconds
 
         expected = digest(timestamp, payload, secret)
-        signatures.any? { |candidate| Crypto::Subtle.constant_time_compare(expected, candidate) }
+        if signatures.any? { |candidate| Crypto::Subtle.constant_time_compare(expected, candidate) }
+          nil
+        else
+          :bad_signature
+        end
       end
 
       # The hex HMAC of `"<seconds>.<payload>"`.

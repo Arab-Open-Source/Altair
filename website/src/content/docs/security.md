@@ -77,8 +77,67 @@ an existing app controller when needed, and all generated auth forms include
 
 Webhook endpoints are exempt because they are called by another service,
 not a browser: use `skip_before_action :verify_authenticity_token` and
-authenticate the delivery with [webhook signatures](./webhooks.html)
-instead.
+authenticate the delivery with [webhook signatures](./webhooks.html).
+
+## Webhook verification
+
+Verify the HMAC signature over the raw request body before parsing or
+acting on the payload. `Altair::Controller` provides `verify_webhook`
+(returns `false` on failure) and `verify_webhook!` (raises
+`Altair::Webhooks::InvalidSignature` with `reason` `:missing_header`,
+`:expired` or `:bad_signature`). Every comparison uses
+`Crypto::Subtle.constant_time_compare`; timestamped schemes enforce a
+five-minute tolerance by default.
+
+```crystal
+class WebhooksController < ApplicationController
+  skip_before_action :verify_authenticity_token
+
+  def stripe : Nil
+    unless verify_webhook(secret: ENV["STRIPE_WEBHOOK_SECRET"]?, scheme: :stripe)
+      return render text: "invalid signature", status: ::HTTP::Status::BAD_REQUEST
+    end
+    head :ok
+  end
+end
+```
+
+Per-provider recipes use the same helper:
+
+```crystal
+verify_webhook(secret: ENV["STRIPE_WEBHOOK_SECRET"]?, scheme: :stripe)
+verify_webhook(secret: ENV["GITHUB_WEBHOOK_SECRET"]?, scheme: :github)
+verify_webhook(secret: ENV["SHOPIFY_WEBHOOK_SECRET"]?, scheme: :shopify)
+verify_webhook(secret: ENV["SLACK_SIGNING_SECRET"]?, scheme: :slack)
+verify_webhook(secret: ENV["WEBHOOK_SECRET"]?, scheme: :generic,
+               header: "X-Custom-Signature")
+```
+
+`:stripe` reads `Stripe-Signature` (`t=...,v1=...` over `"{t}.{body}"`),
+`:github` reads `X-Hub-Signature-256` (`sha256=<hex>`), `:shopify` reads
+`X-Shopify-Hmac-Sha256` (base64 digest), `:slack` reads
+`X-Slack-Signature` plus `X-Slack-Request-Timestamp` (`v0:{ts}:{body}`),
+and `:generic` uses the caller-named header (optionally with
+`timestamp_header:`). Provider retries within the tolerance window pass
+again; de-duplicate event ids in the application. Failure responses must
+never echo the secret, expected signature or payload, and debug error pages
+redact signature headers.
+
+Compute a valid signature locally to test an endpoint:
+
+```sh
+body='{"hello":"world"}'
+secret='your-webhook-secret'
+sig="sha256=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$secret" -hex | awk '{print $NF}')"
+curl -X POST http://localhost:3000/webhooks/github \
+  -H "Content-Type: application/json" \
+  -H "X-Hub-Signature-256: $sig" \
+  --data-binary "$body"
+```
+
+Stripe signs `"<timestamp>.<body>"`, Slack signs `"v0:<timestamp>:<body>"`
+and Shopify sends the base64 digest; the [Webhooks guide](./webhooks.html)
+has the matching snippets for every provider.
 
 ## Password hashing and reset
 
@@ -168,11 +227,13 @@ the process even when the total body stays under the limit. See
 
 ## Diagnostics and logs
 
-Development error pages redact `Authorization` and `Cookie` headers and
-parameters whose names look like passwords, tokens, secrets or API keys.
-Request logs never include cookies, authorization headers or bodies. Run
-production with `debug = false`; production error responses stay plain and
-never leak request context.
+Development error pages redact `Authorization` and `Cookie` headers,
+webhook signature headers (`Stripe-Signature`, `X-Hub-Signature-256`,
+`X-Shopify-Hmac-Sha256`, `X-Slack-Signature`, `X-Slack-Request-Timestamp`)
+and parameters whose names look like passwords, tokens, secrets or API
+keys. Request logs never include cookies, authorization headers or bodies.
+Run production with `debug = false`; production error responses stay plain
+and never leak request context.
 
 ## Dependencies
 

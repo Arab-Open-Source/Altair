@@ -30,6 +30,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   burst, `Queue.run_due_schedules(now)` triggers due schedules synchronously
   (including test mode), and unknown job classes or invalid expressions/time
   zones raise `Altair::ConfigurationError` at registration.
+- **Webhook signature verification** — `Altair::Controller#verify_webhook`
+  (returns `false` on failure) and `#verify_webhook!` (raises
+  `Altair::Webhooks::InvalidSignature` with `reason` `:missing_header`,
+  `:expired` or `:bad_signature`) verify HMAC-SHA256 over the raw pre-parse
+  request body. Built-in schemes cover `:stripe`, `:github`, `:shopify`,
+  `:slack` and caller-named `:generic` headers, with timestamp tolerance,
+  constant-time comparisons through `Crypto::Subtle`, and no secret or
+  signature leakage in failures or debug pages (webhook signature headers
+  are redacted).
 
 ### Changed
 

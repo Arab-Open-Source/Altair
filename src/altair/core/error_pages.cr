@@ -30,8 +30,19 @@ class Altair::Core::ErrorPages
   BACKTRACE_FRAME = /^(?:from )?(.+?\.cr):(\d+):\d+/
 
   # Request headers that must never appear on a diagnostic page, even in
-  # development.
-  SENSITIVE_HEADERS = ["Authorization", "Cookie", "Proxy-Authorization"]
+  # development. Webhook signature headers are redacted alongside the
+  # auth/session headers above.
+  SENSITIVE_HEADERS = [
+    "Authorization",
+    "Cookie",
+    "Proxy-Authorization",
+    "Stripe-Signature",
+    "X-Hub-Signature-256",
+    "X-Hub-Signature",
+    "X-Shopify-Hmac-Sha256",
+    "X-Slack-Signature",
+    "X-Slack-Request-Timestamp",
+  ]
 
   # Parameter-name fragments that are redacted on diagnostic pages: a
   # request body may carry passwords, reset tokens or API keys.
@@ -179,10 +190,18 @@ class Altair::Core::ErrorPages
       end
     end
     request.headers.to_h.to_a.sort.each do |key, values|
-      next if SENSITIVE_HEADERS.includes?(key)
+      next if sensitive_header?(key)
       rows << "<tr><td>#{escape(key)}</td><td><code>#{escape(values.join(", "))}</code></td></tr>"
     end
     "<h2>Request</h2>\n<table>\n#{rows.join("\n")}\n</table>\n"
+  end
+
+  # Whether a request header carries a credential or signature that must
+  # not appear on a diagnostic page.
+  private def sensitive_header?(key : String) : Bool
+    return true if SENSITIVE_HEADERS.includes?(key)
+    lower = key.downcase
+    lower.includes?("signature") || lower == "x-slack-request-timestamp"
   end
 
   # The exception and every cause, outermost first.

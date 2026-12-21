@@ -75,7 +75,7 @@ What is already in place:
 | Deployment | `altair new` generates a multi-stage Dockerfile (Crystal 1.22.3, static image), `.dockerignore` and Compose for SQLite, PostgreSQL and `--api`; non-root runtime, `/health` HEALTHCHECK, asset precompile, named data volumes, explicit migrations via `docker compose run --rm web ./bin/altair db:migrate`, secrets from the environment |
 | Offline docs & examples | curated `bundle/` guides and starters ship in the repo and release source archive; `altair docs [<topic>]`, `altair docs --refresh`, `altair examples [--copy NAME]`, and `altair new --with-examples`; nothing is written into `lib/` |
 | Security | CSRF-protected generated auth, PBKDF2-HMAC-SHA256 with 600k iterations and rehash-on-login, one-time password reset with mail delivery, HS256 JWT hardening, CORS `Vary`, rate limits, body/upload limits and redacted diagnostics |
-| Mail & webhooks | `Altair::Mail` test/file/SMTP adapters with STARTTLS and header-injection guards; `Altair::Webhooks` HMAC signatures with timestamp tolerance and replay protection |
+| Mail & webhooks | `Altair::Mail` test/file/SMTP adapters with STARTTLS and header-injection guards; `Altair::Webhooks` HMAC signatures with timestamp tolerance and replay protection; controller `verify_webhook` / `verify_webhook!` for Stripe/GitHub/Shopify/Slack/generic schemes over the raw body in constant time |
 | CLI | builds a standalone `altair` binary; inside a project `bin/altair server`, `bin/altair routes`, `bin/altair db:migrate` / `bin/altair db:rollback` / `bin/altair db:seed` / `bin/altair assets:precompile` / `bin/altair jobs:work` / `bin/altair jobs:stats` / `bin/altair jobs:list` / `bin/altair jobs:show` / `bin/altair jobs:retry` / `bin/altair jobs:discard` / `bin/altair jobs:clear`; `altair docs` / `altair examples` work offline; releases ship checksummed framework source archives and the installers take a `--framework` switch for offline installs |
 | Generators | `altair new <name> [-d sqlite|postgresql] [--api] [--with-examples]` scaffolds the standard layout; `altair g model` / `g migration` / `g controller` / `g scaffold Post title:string body:text` write ready-to-edit files (model, migration, controller, views, routes, schema) |
 
@@ -212,7 +212,9 @@ streaming replication with the experimental replica routing.
 - **Mail and webhooks** — `Altair::Mail` delivers through test, file or SMTP
   adapters with AUTH PLAIN, STARTTLS/implicit TLS and header-injection guards.
   `Altair::Webhooks` verifies Stripe-style HMAC signatures in constant time,
-  enforces a timestamp tolerance and rejects replays.
+  enforces a timestamp tolerance and rejects replays; controller helpers
+  `verify_webhook` / `verify_webhook!` cover Stripe, GitHub, Shopify, Slack
+  and generic schemes over the raw request body before parsing.
 - **CLI** — a standalone `altair` binary (`shards build altair`): `altair new <name>` scaffolds a runnable project (Windows and Linux aware, with `bin/altair`, `bin/altair.cr` and `bin/altair.cmd` launchers), `altair g` generates model/migration/controller/scaffold/auth files with a typed column DSL (`Post title:string body:text`), and inside a generated project `bin/altair server`, `bin/altair routes`, `bin/altair db:migrate`, `bin/altair db:rollback`, `bin/altair db:seed`, `bin/altair assets:precompile`, `bin/altair jobs:work`, `bin/altair jobs:stats`, `bin/altair jobs:list`, `bin/altair jobs:show`, `bin/altair jobs:retry`, `bin/altair jobs:discard` and `bin/altair jobs:clear` drive the app. Generated scaffold files ship with RESTful CRUD, views, a migration, and a seeded `db/schema.cr` so the model compiles before the first migration runs.
 
 ### Planned
