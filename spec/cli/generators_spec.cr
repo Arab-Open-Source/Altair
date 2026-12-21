@@ -92,6 +92,12 @@ module Altair::CLI
           source.should contain "require \"altair/record/adapters/postgresql\""
           wrapper = File.read("pg_blog/bin/altair.cr")
           wrapper.should contain "require \"altair/record/adapters/postgresql\""
+          %w[jobs:list jobs:show jobs:retry jobs:discard jobs:clear].each do |command|
+            wrapper.should contain "when \"#{command}\""
+          end
+          jobs_ref = File.read("pg_blog/.opencode/skills/altair/reference/jobs.md")
+          jobs_ref.should contain "jobs:list"
+          jobs_ref.should contain "jobs:clear"
         end
       end
 

@@ -54,7 +54,8 @@ utilities (`Altair::Test.boot` with a `configure:` hook, the cookie-jar
 (`altair g auth` + `password_auth` + PBKDF2 hashing), the asset pipeline
 (`assets:precompile`, manifest-backed helpers, immutable caching) and
 background jobs (typed `params` jobs, lazy `altair_jobs` table, atomic
-claiming, backoff retries, `jobs:work` / `jobs:stats`).
+claiming, backoff retries, `jobs:work` / `jobs:stats` and operations
+`jobs:list` / `jobs:show` / `jobs:retry` / `jobs:discard` / `jobs:clear`).
 Phase 8 added `altair new -d postgresql`, `db:create`/`db:drop` and
 `DATABASE_URL` overrides. Phase 10 added joins, `has_many :through`,
 polymorphic associations, cache, storage, Cable, Redis, API mode, admin
@@ -117,7 +118,8 @@ jobs/         job.cr (`params` macro -> typed enqueue/enqueue_in/enqueue_at),
 testing/      test.cr (boot with configure: hook, migrate!, transactional),
               client.cr (cookie-jar HTTP client with redirects)
 cli/          `altair g auth`, project commands assets:precompile,
-              jobs:work, jobs:stats
+              jobs:work, jobs:stats, jobs:list, jobs:show, jobs:retry,
+              jobs:discard, jobs:clear
 ```
 
 - Jobs persist without a migration: the queue creates `altair_jobs`

@@ -15,8 +15,8 @@ module Altair
     # Dispatches the given arguments to a command. Returns a process exit
     # code. Recognizes `new`, `generate`/`g`, `install`, `update`,
     # `version` and `help`. App-context commands (`server`, `routes`,
-    # `db:migrate`, `db:rollback`) are forwarded to the surrounding project
-    # launcher when present.
+    # `db:*`, `assets:precompile`, `jobs:*`) are forwarded to the
+    # surrounding project launcher when present.
     def self.run(args : Array(String)) : Int32
       case args[0]?
       when "new"
@@ -64,7 +64,7 @@ module Altair
 
     # Returns up to three close matches for `input` among known commands.
     def self.did_you_mean(input : String) : Array(String)
-      known = %w[new generate g docs examples install update version help server routes db:migrate db:rollback db:create db:drop db:seed assets:precompile jobs:work jobs:stats]
+      known = %w[new generate g docs examples install update version help server routes db:migrate db:rollback db:create db:drop db:seed assets:precompile jobs:work jobs:stats jobs:list jobs:show jobs:retry jobs:discard jobs:clear]
       scored = known.map { |command| {command, levenshtein(input, command)} }
         .select { |_, dist| dist <= 3 && dist > 0 }
         .sort_by! { |_, dist| dist }
@@ -93,7 +93,7 @@ module Altair
     # True when `command` is an app-context command that must run against a
     # project's compiled source rather than the global binary.
     def self.project_command?(command : String?) : Bool
-      %w[server routes db:migrate db:rollback db:create db:drop db:seed assets:precompile jobs:work jobs:stats].includes?(command)
+      %w[server routes db:migrate db:rollback db:create db:drop db:seed assets:precompile jobs:work jobs:stats jobs:list jobs:show jobs:retry jobs:discard jobs:clear].includes?(command)
     end
 
     # The directory of the Altair project surrounding the current working
@@ -157,10 +157,17 @@ module Altair
           altair assets:precompile                  fingerprint assets/ into public/assets
           altair jobs:work                          run the background-jobs worker
           altair jobs:stats                         print background-job status counts
+          altair jobs:list [--status S] [--limit N] list background jobs
+          altair jobs:show <id>                     show a job's payload and last error
+          altair jobs:retry <id> | --all-failed     re-queue failed background jobs
+          altair jobs:discard <id>                  dead-letter a failed job
+          altair jobs:clear --done|--discarded|--all [--older-than 7d]
+                                                    delete old job rows
 
         Inside a generated project, `server`, `routes`, `db:migrate`,
-        `db:rollback`, `db:seed`, `assets:precompile`, `jobs:work` and
-        `jobs:stats` run against that project's application.
+        `db:rollback`, `db:create`, `db:drop`, `db:seed`, `assets:precompile`,
+        `jobs:work`, `jobs:stats`, `jobs:list`, `jobs:show`, `jobs:retry`,
+        `jobs:discard` and `jobs:clear` run against that project's application.
         TXT
     end
 
@@ -201,6 +208,49 @@ module Altair
             Lists or prints the curated starter examples. --copy copies
             their sources into examples/altair/ of the current project.
           TXT
+      when "jobs:list"
+        <<-TXT
+          Usage: altair jobs:list [--status STATUS] [--limit N] [--queue QUEUE] [--job-class CLASS]
+
+            Lists background jobs newest first in aligned columns. STATUS is one
+            of pending, running, done, failed or discarded. Default limit is 20.
+          TXT
+      when "jobs:show"
+        <<-TXT
+          Usage: altair jobs:show <id>
+
+            Prints one job's class, status, queue, timestamps, payload JSON and
+            last error. Exits 1 when the id does not exist.
+          TXT
+      when "jobs:retry"
+        <<-TXT
+          Usage: altair jobs:retry <id>
+                 altair jobs:retry --all-failed [--job-class CLASS] [--force]
+
+            Re-queues failed jobs as pending, resetting attempts to zero and
+            clearing last_error. Prints the affected ids. In production, bulk
+            retry prompts for confirmation unless --force is passed.
+          TXT
+      when "jobs:discard"
+        <<-TXT
+          Usage: altair jobs:discard <id> [--force]
+
+            Dead-letters a failed job as discarded so it is never claimed again.
+            In production, prompts for confirmation unless --force is passed.
+          TXT
+      when "jobs:clear"
+        <<-TXT
+          Usage: altair jobs:clear --done | --discarded | --all [--older-than D] [--force]
+
+            Deletes old job rows by updated_at. D is a duration such as 7d, 24h
+            or 30d; omit it to clear every matching row. Failed rows require
+            --all; pending and running rows are never touched. In production,
+            prompts for confirmation unless --force is passed.
+          TXT
+      when "jobs:work"
+        "Usage: altair jobs:work\n  Runs the background-jobs worker until interrupted.\n"
+      when "jobs:stats"
+        "Usage: altair jobs:stats\n  Prints background-job status counts.\n"
       when "server"
         Watcher::Options.help
       when "generate", "g"

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Jobs operations CLI** — `bin/altair jobs:list` (filters for status,
+  queue, job class and limit), `jobs:show <id>` (payload JSON and last
+  error), `jobs:retry <id>` / `--all-failed` / `--job-class` (resets
+  attempts and clears `last_error`, guarded on failed rows),
+  `jobs:discard <id>` (new `discarded` status shown in `jobs:stats`), and
+  `jobs:clear` (`--done`/`--discarded`/`--all` plus `--older-than 7d`;
+  failed rows require `--all` and running rows are never touched). Production
+  destructive forms prompt unless `--force`. Backed by typed
+  `Altair::Jobs::Queue` methods `list`, `get`, `retry`, `discard` and
+  `clear`, returning `Altair::Jobs::JobRow` rows with UTC timestamps.
+
 ### Changed
 
 - Website: tightened the quick-start panel, aligned shell prompts, removed

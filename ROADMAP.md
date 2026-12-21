@@ -29,7 +29,7 @@ Step 5.5 documentation reconciliation, and production-readiness Step 6
 | 6 | Hardening (sessions, flash, CSRF, config, security) | Completed |
 | 7 | Post-release features | Completed — jobs, auth, assets, testing utilities, joins, has_many :through/polymorphic, and Wave 0 ORM hardening (IN chunking, custom PK + UUID, atomic writes, order/reload) all shipped; only console (deferred) remains |
 | 8 | Database ergonomics | Completed — `altair new -d postgresql`, `bin/altair db:create` / `db:drop`, `ENV["DATABASE_URL"]` applied at boot, PG contract suite in CI |
-| 9 | CLI ergonomics | In progress — hot reload shipped; remaining: destroy, job generator, db:status, assets/jobs helpers, project-command help |
+| 9 | CLI ergonomics | In progress — hot reload and jobs operations (`jobs:list` / `jobs:show` / `jobs:retry` / `jobs:discard` / `jobs:clear`) shipped; remaining: destroy, job generator, db:status, assets helpers, project-command help |
 | 10 | Router & future features | Completed — dynamic redirect, Cable, cache, storage, API mode, admin generator, observability |
 | v0.4.0 | ORM completion wave | Completed — query DSL (negation, alternatives, finders, bulk writes), after_commit hooks, touch/increment!, counter caches, batched dependent destroy, conditional validations |
 | v0.5.0 | Pinned drivers and replica correctness | Completed — organization-owned driver pins, bounded CI, read-replica routing fixes and PostgreSQL release smoke |
@@ -162,7 +162,7 @@ pushing a `v*` tag, which triggers `release.yml`.
 | Testing utilities | First-class spec helpers | Completed — `Altair::Test.boot` (with `configure:` hook) + stateless HTTP helpers + `Altair::Test::Client` cookie-jar client with redirect following, `Altair::Test.migrate!` and `Altair::Test.transactional` |
 | Full authentication | Registration, login, logout | Completed — `altair g auth` writes model + migration (unique email), sessions/registrations controllers and views; `password_auth` hashes through PBKDF2-SHA256 (`Altair::Auth::PasswordHasher`); built on sessions/CSRF/JWT from Phase 6 |
 | Asset pipeline | CSS/JS bundling and serving | Completed — `assets/` fingerprinted into `public/assets/` with manifest via `altair assets:precompile`; `stylesheet_link_tag` / `javascript_asset_tag` / `asset_url`; immutable caching on fingerprints |
-| Background jobs | Scheduled work runs | Completed — typed `params` jobs with compile-checked `enqueue`/`enqueue_in`/`enqueue_at`, lazy `altair_jobs` table, atomic claiming, exponential-backoff retries, `altair jobs:work` / `jobs:stats`, in-memory test mode |
+| Background jobs | Scheduled work runs | Completed — typed `params` jobs with compile-checked `enqueue`/`enqueue_in`/`enqueue_at`, lazy `altair_jobs` table, atomic claiming, exponential-backoff retries, `altair jobs:work` / `jobs:stats`, operations (`jobs:list` / `jobs:show` / `jobs:retry` / `jobs:discard` / `jobs:clear` + typed `Queue` methods), in-memory test mode |
 | Rich query DSL (joins, preload, scopes, nested `includes`) | Complex data access is natural | Completed — scopes, `merge`, nested `includes`, plus `joins`/`left_joins` with table-qualified `where` and automatic `DISTINCT`/`COUNT(DISTINCT)` |
 | `has_many :through` + polymorphic associations | Advanced model relationships | Completed — `has_many :tags, through: :post_tags` (source inferred, ambiguous requires explicit `source:`), `belongs_to :commentable, polymorphic: true`, `has_many :comments, as: :commentable` with batched-per-type eager loading and `dependent: :destroy/:nullify`; `t.references ..., polymorphic: true` migration helper |
 
@@ -189,13 +189,13 @@ less friction for daily use.
 | Medium | `bin/altair db:status` / `db:version` | Lists `applied_versions` vs `migration_files` with pending marker; `version` prints last applied |
 | Medium | `bin/altair server -p PORT -b HOST -e ENV` | Flags override `config.port`/`host`/`env` at launch; ephemeral port still works for `Test.boot` |
 | Medium | `bin/altair assets:clean` / `assets:clobber` | `clean` prunes orphaned fingerprints; `clobber` removes `public/assets` entirely |
-| Medium | `bin/altair jobs:clear` / `jobs:retry` | Admin helpers over `altair_jobs` status (`pending/failed`); `retry` re-queues by id |
+| Medium | `bin/altair jobs:clear` / `jobs:retry` | Shipped — jobs operations (`list`/`show`/`retry`/`discard`/`clear`) over `altair_jobs` with guarded `Queue` methods |
 | Medium | `altair help` for project commands | `help_for` covers `server/routes/db:*/assets:*/jobs:*` instead of falling back to generic `help` |
 | Low | `altair about` / `doctor` | Prints Crystal version, adapter, env, root, middleware/route counts without booting the server |
 
 Hot reload (`Altair::CLI::Watcher`, `--no-watch`, `-p`/`-b`/`-e` and
 `--delay`) has shipped. Remaining work, in waves: A (job generator + destroy),
-B (`db:status` / `db:version` and project-command help), C (assets/jobs helpers).
+B (`db:status` / `db:version` and project-command help), C (assets helpers; jobs operations shipped).
 
 ## Phase 10: Router & future features (completed)
 

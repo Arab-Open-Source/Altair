@@ -26,6 +26,7 @@ bin/altair server | routes
 bin/altair db:create | db:migrate | db:rollback | db:seed | db:drop
 bin/altair assets:precompile
 bin/altair jobs:work | jobs:stats
+bin/altair jobs:list | jobs:show | jobs:retry | jobs:discard | jobs:clear
 ```
 
 `db:migrate` is never automatic.

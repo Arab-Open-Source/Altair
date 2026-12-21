@@ -382,6 +382,16 @@ module Altair
             io << "  exit Altair::CLI::Project.jobs_work(#{app_class})\n"
             io << "when \"jobs:stats\"\n"
             io << "  exit Altair::CLI::Project.jobs_stats(#{app_class})\n"
+            io << "when \"jobs:list\"\n"
+            io << "  exit Altair::CLI::Project.jobs_list(#{app_class}, ARGV[1..])\n"
+            io << "when \"jobs:show\"\n"
+            io << "  exit Altair::CLI::Project.jobs_show(#{app_class}, ARGV[1..])\n"
+            io << "when \"jobs:retry\"\n"
+            io << "  exit Altair::CLI::Project.jobs_retry(#{app_class}, ARGV[1..])\n"
+            io << "when \"jobs:discard\"\n"
+            io << "  exit Altair::CLI::Project.jobs_discard(#{app_class}, ARGV[1..])\n"
+            io << "when \"jobs:clear\"\n"
+            io << "  exit Altair::CLI::Project.jobs_clear(#{app_class}, ARGV[1..])\n"
             io << "else\n"
             io << "  exit Altair::CLI.run(ARGV)\n"
             io << "end\n"
@@ -744,6 +754,7 @@ module Altair
             io << "bin/altair g scaffold Post title:string\n"
             io << "bin/altair assets:precompile\n"
             io << "bin/altair jobs:work | jobs:stats\n"
+            io << "bin/altair jobs:list | jobs:show <id> | jobs:retry <id> | jobs:discard <id> | jobs:clear\n"
             io << "```\n\n"
             io << "## Deploy\n\n"
             io << "The generated `Dockerfile` is multi-stage: Crystal 1.22.3 builds a static\n"
@@ -946,7 +957,7 @@ module Altair
           end
           SendEmailJob.enqueue(user_id: 1_i64, subject: "Hi")
           SendEmailJob.enqueue_in(2.hours, user_id: 1_i64, subject: "Hi")
-          # bin/altair jobs:work  /  jobs:stats
+          # bin/altair jobs:work  /  jobs:stats  /  jobs:list  /  jobs:retry  /  jobs:clear
           ```
 
           ## Assets
@@ -1039,7 +1050,7 @@ module Altair
           | Routes | `bin/altair routes` |
           | Server | `bin/altair server` |
           | Assets | `bin/altair assets:precompile` |
-          | Jobs | `bin/altair jobs:work` / `jobs:stats` |
+          | Jobs | `bin/altair jobs:work` / `jobs:stats` / `jobs:list` / `jobs:show` / `jobs:retry` / `jobs:discard` / `jobs:clear` |
           | Docs | `altair docs [<topic>]` (offline guides) |
           | Examples | `altair examples [--copy NAME]` |
 
@@ -1344,9 +1355,15 @@ module Altair
 
           ```bash
           bin/altair jobs:work   # poll interval from config.jobs_poll_interval
-          bin/altair jobs:stats  # pending/running/done/failed counts
+          bin/altair jobs:stats  # pending/running/done/failed/discarded counts
+          bin/altair jobs:list --status failed --limit 20 [--queue default] [--job-class FooJob]
+          bin/altair jobs:show <id>          # payload JSON and last error
+          bin/altair jobs:retry <id>         # or --all-failed [--job-class FooJob]
+          bin/altair jobs:discard <id>       # dead-letter a failed job
+          bin/altair jobs:clear --done --older-than 7d   # --all required for failed
           ```
 
+          Operations: `Queue.list`, `Queue.get`, `Queue.retry`, `Queue.discard`, `Queue.clear` back the CLI with bound queries. Retry resets attempts and clears `last_error`; discarded rows are never claimed; `clear` never touches pending or running rows. Destructive production forms prompt unless `--force`.
           Retry: exponential backoff (2s doubling, cap 5m) until `jobs_max_attempts` (default 5); `max_attempts` overridable per job.
           Test mode: `Altair::Jobs::Queue.test_mode = true` collects enqueues; drain via `Worker#execute`.
           MD
@@ -1455,7 +1472,7 @@ module Altair
           altair g auth [User]
           altair install [--dir DIR] [--force]        # copy binary to PATH
           altair update [--check] [--force]
-          bin/altair server | routes | db:migrate | db:rollback | db:create | db:drop | db:seed | assets:precompile | jobs:work | jobs:stats
+          bin/altair server | routes | db:migrate | db:rollback | db:create | db:drop | db:seed | assets:precompile | jobs:work | jobs:stats | jobs:list | jobs:show | jobs:retry | jobs:discard | jobs:clear
           ```
 
           `new` prints `shards install` and deployment reminders. Standalone

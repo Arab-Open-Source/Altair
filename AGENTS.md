@@ -40,8 +40,9 @@ Nothing ships unless someone can look at it, click it, and see it work.
 
 - **Altair 0.6.0** released 2026-11-28; Crystal 1.22.3, gcry 0.40.0.
 - **Phases 0–8 and 10 done**; Phase 9 (CLI ergonomics) is in progress — hot
-  reload shipped, remaining: destroy, job generator, `db:status`,
-  assets/jobs helpers and project-command help. The current branch completes
+  reload and jobs operations (`jobs:list` / `jobs:show` / `jobs:retry` /
+  `jobs:discard` / `jobs:clear`) shipped, remaining: destroy, job generator,
+  `db:status`, assets helpers and project-command help. The current branch completes
   production-readiness Step 5, the Step 5.5 documentation reconciliation and
   Step 6 security/auth completion.
   `examples/blog` is the always-running persistence demo — its posts and
@@ -128,7 +129,7 @@ Nothing ships unless someone can look at it, click it, and see it work.
 | 6 | Hardening | Completed |
 | 7 | Post-release | Completed |
 | 8 | Database ergonomics | Completed |
-| 9 | CLI ergonomics | In progress — hot reload shipped; destroy, job generator, db:status, assets/jobs helpers remain |
+| 9 | CLI ergonomics | In progress — hot reload and jobs operations shipped; destroy, job generator, db:status, assets helpers remain |
 | 10 | Router & future features | Completed |
 | v0.6.0 | Production readiness + security | Completed — generated deployment, offline docs/examples, deployment smoke, documentation reconciliation, CSRF/auth hardening, password reset, mail and webhook verification |
 
