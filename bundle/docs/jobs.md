@@ -51,3 +51,50 @@ The same operations are available as typed methods on `Altair::Jobs::Queue`:
 `list(status, limit, queue, job_class)`, `get(id)`, `retry(id)`,
 `discard(id)` and `clear(statuses, older_than)`. Rows are returned as
 `Altair::Jobs::JobRow` with UTC timestamps.
+
+## Recurring schedules
+
+Declare scheduled work in code; the existing `jobs:work` loop enqueues due
+occurrences as ordinary `altair_jobs` rows, so claiming, retries, backoff
+and operations work unchanged:
+
+```crystal
+class CleanupJob < Altair::Jobs::Job
+  def perform : Nil
+    # nightly work
+  end
+end
+
+class Blog < Altair::Application
+  config.jobs.recurring do |schedule|
+    schedule.add CleanupJob, every: 1.day, at: "03:00"
+    schedule.add SyncPricesJob, every: 15.minutes
+    schedule.add WeeklyReportJob, cron: "0 9 * * 5"
+    schedule.add ReportJob, cron: "0 9 * * 5", tz: "Africa/Cairo"
+  end
+end
+```
+
+- `every:` intervals accept an optional `at: "HH:MM"` daily anchor.
+- `cron:` accepts standard 5-field expressions (`*`, lists, ranges, steps,
+  and month/weekday names) and converts from the schedule's time zone
+  (default `UTC`, configurable with `config.jobs.time_zone` or
+  `config.time_zone` and per-schedule `tz:`).
+- State lives in a lazily-created `altair_schedules` table. A conditional
+  update inside a transaction claims each occurrence, so multiple workers
+  against one database enqueue it exactly once.
+- The first observation of a schedule arms its next occurrence; after that,
+  if a worker was down across fire times, restart runs a single catch-up
+  execution and schedules the next future occurrence — it never burst-fires
+  missed runs.
+- Scheduled rows carry their `schedule_name`; `jobs:list`, `jobs:show` and
+  `jobs:stats` surface it.
+- Specs can trigger due schedules synchronously with
+  `Altair::Jobs::Queue.run_due_schedules(now)` (also works in
+  `Queue.test_mode`), or drive `Worker#work_one(now)` with an injected
+  `clock:`.
+- Unknown job classes, invalid cron expressions and invalid time zones
+  raise `Altair::ConfigurationError` at registration with the offending name
+  in the message.
+- Graceful shutdown uses the existing worker loop: an in-flight scheduled job
+  finishes before `jobs:work` stops.

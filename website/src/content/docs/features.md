@@ -124,8 +124,10 @@ Shipped, demonstrated end to end in `examples/blog` (the closing wave added join
   the worker with graceful shutdown, `altair jobs:stats` prints status
   counts, `jobs:list` / `jobs:show` inspect rows, `jobs:retry` re-queues
   failed jobs, `jobs:discard` dead-letters them, `jobs:clear` prunes old
-  rows with production confirmation guards, and test mode collects enqueues
-  for synchronous draining
+  rows with production confirmation guards, declarative recurring
+  schedules (`config.jobs.recurring` with `every:`/`at:` or 5-field `cron:`
+  and time zones) fire once per occurrence across workers with single-run
+  catch-up, and test mode collects enqueues for synchronous draining
 
 ## Performance hardening
 

@@ -107,6 +107,26 @@ altair jobs:discard 38  # dead-letter a failed job
 altair jobs:clear --done --older-than 7d  # --all required for failed
 ```
 
+## Recurring jobs
+
+Declare schedules in `src/config/application.cr`; `bin/altair jobs:work`
+enqueues them as ordinary jobs:
+
+```crystal
+config.jobs.recurring do |schedule|
+  schedule.add CleanupJob, every: 1.day, at: "03:00"
+  schedule.add SyncPricesJob, every: 15.minutes
+  schedule.add ReportJob, cron: "0 9 * * 5", tz: "Africa/Cairo"
+end
+```
+
+Schedules default to the app time zone (`config.jobs.time_zone`, UTC unless
+set), are claimed atomically so concurrent workers enqueue once, catch up
+with a single run after downtime, and expose their `schedule_name` in
+`jobs:list` / `jobs:show` / `jobs:stats`. Specs can call
+`Altair::Jobs::Queue.run_due_schedules(now)` to trigger due schedules
+synchronously.
+
 ## Project structure
 
 ```

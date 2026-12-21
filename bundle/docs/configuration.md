@@ -17,6 +17,9 @@ Important deployment variables (never commit real values):
 
 Application settings live on `config`, for example `config.port`,
 `config.observability`, `config.db_max_pool_size` and `config.cors.origins`.
+Recurring jobs are configured with `config.jobs.recurring` (see
+`altair docs jobs`), and `config.jobs.time_zone` / `config.time_zone` set
+their default time zone (`UTC` otherwise).
 Generated projects enable observability so `/health` and `/metrics` are
 available in every environment.
 

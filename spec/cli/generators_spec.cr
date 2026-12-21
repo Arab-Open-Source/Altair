@@ -334,7 +334,10 @@ module Altair::CLI
         File.exists?("blog/.env").should be_true
         File.read("blog/.gitignore").should contain "/.env"
         File.exists?("blog/src/app/models/.gitkeep").should be_true
+        File.exists?("blog/src/app/jobs/.gitkeep").should be_true
         File.exists?("blog/db/migrations/.gitkeep").should be_true
+        File.read("blog/src/blog.cr").should contain "require \"./app/jobs/**\""
+        File.read("blog/bin/altair.cr").should contain "require \"../src/app/jobs/**\""
         File.read("blog/src/app/controllers/application_controller.cr").should contain("protect_from_forgery")
         File.read("blog/db/schema.cr").should contain "META = {} of Symbol => Hash(Symbol, Hash(Symbol, String))"
         File.exists?("blog/db/seeds.cr").should be_true

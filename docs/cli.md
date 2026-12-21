@@ -99,7 +99,7 @@ to type `bin/`:
 | `altair db:drop` | Drop those databases (refuses in production without `--force`). |
 | `altair db:seed` | Run the blocks registered in `db/seeds.cr`. |
 | `altair assets:precompile` | Fingerprint `assets/` into `public/assets/` and write the manifest. |
-| `altair jobs:work` | Run the background-jobs worker until interrupted. |
+| `altair jobs:work` | Run the background-jobs worker until interrupted; due recurring schedules are enqueued on the same loop. |
 | `altair jobs:stats` | Print background-job status counts (`pending`/`running`/`done`/`failed`/`discarded`). |
 | `altair jobs:list` | List background jobs newest first with aligned columns; filters: `--status`, `--queue`, `--job-class`, `--limit`. |
 | `altair jobs:show <id>` | Print one job's payload JSON, timestamps and last error. |
