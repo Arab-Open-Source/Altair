@@ -229,8 +229,11 @@ The 0.6.0 release closes out the security surface end to end:
   generated auth apps use SMTP env vars in production and `tmp/mail` in development
 - **Signed webhooks** — `Altair::Webhooks::Signature` (`t=<unix>,v1=<hmac>`
   over `timestamp.payload`) and `Verifier` with constant-time comparison,
-  five-minute tolerance and in-memory replay protection; `verify!` raises a
-  generic `InvalidSignature` (multi-process replay caveat applies)
+  five-minute tolerance and in-memory replay protection; controller
+  `verify_webhook` / `verify_webhook!` (with reason-carrying
+  `InvalidSignature`) cover `:stripe`, `:github`, `:shopify`, `:slack` and
+  `:generic` schemes over the raw pre-parse body, and debug pages redact
+  signature headers (multi-process replay caveat applies)
 - **Audit fixes** — session deletion cookies keep their flags; JWT requires
   HS256, a non-empty secret and numeric `exp`; CORS adds `Vary: Origin`;
   `config.max_upload_size` caps each multipart file; dev error pages redact

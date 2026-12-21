@@ -198,10 +198,18 @@ describe "error pages" do
       with_error_pages_server(true) do |port|
         response = HTTP::Client.get(
           "http://127.0.0.1:#{port}/crashes",
-          headers: HTTP::Headers{"Authorization" => "Bearer secret"}
+          headers: HTTP::Headers{
+            "Authorization"       => "Bearer secret",
+            "Stripe-Signature"    => "t=1,v1=stripe-signature-secret",
+            "X-Hub-Signature-256" => "sha256=github-signature-secret",
+            "X-Slack-Signature"   => "v0=slack-signature-secret",
+          }
         )
         response.status_code.should eq(500)
         response.body.should_not contain("Bearer secret")
+        response.body.should_not contain("stripe-signature-secret")
+        response.body.should_not contain("github-signature-secret")
+        response.body.should_not contain("slack-signature-secret")
       end
     end
 

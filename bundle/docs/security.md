@@ -19,8 +19,44 @@ with `form_for`/`button_to` embed `_csrf` automatically. Raw forms must
 include `form_authenticity_token` as a hidden `_csrf` field.
 
 Webhook endpoints are exempt from CSRF because they are called by another
-service, not a browser. Authenticate them with
-`Altair::Webhooks::Verifier` instead; see `altair docs webhooks`.
+service, not a browser. Authenticate them with `verify_webhook` /
+`verify_webhook!` in the controller before touching the payload:
+
+```crystal
+class WebhooksController < ApplicationController
+  skip_before_action :verify_authenticity_token
+
+  def create : Nil
+    unless verify_webhook(secret: ENV["WEBHOOK_SECRET"]?, scheme: :stripe)
+      return render text: "invalid signature", status: ::HTTP::Status::BAD_REQUEST
+    end
+    head :ok
+  end
+end
+```
+
+Built-in schemes: `:stripe` (`Stripe-Signature`), `:github`
+(`X-Hub-Signature-256`), `:shopify` (`X-Shopify-Hmac-Sha256`), `:slack`
+(`X-Slack-Signature` + `X-Slack-Request-Timestamp`) and `:generic`
+(caller-named header). Signatures verify the raw pre-parse body in constant
+time (`Crypto::Subtle.constant_time_compare`); timestamped schemes enforce
+a five-minute tolerance. `verify_webhook!` raises
+`Altair::Webhooks::InvalidSignature` with `reason` `:missing_header`,
+`:expired` or `:bad_signature`; never echo the secret, header or payload.
+Test an endpoint locally by signing the exact body:
+
+```sh
+body='{"hello":"world"}'
+secret='your-webhook-secret'
+sig="sha256=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$secret" -hex | awk '{print $NF}')"
+curl -X POST http://localhost:3000/webhooks/github \
+  -H "Content-Type: application/json" \
+  -H "X-Hub-Signature-256: $sig" --data-binary "$body"
+```
+
+Stripe signs `"<timestamp>.<body>"`, Slack signs `"v0:<timestamp>:<body>"`
+and Shopify sends the base64 digest. See `altair docs webhooks` for all
+provider recipes.
 
 ## Passwords
 
@@ -54,10 +90,12 @@ each multipart file as well.
 
 ## Diagnostics and logs
 
-Development error pages redact `Authorization`/`Cookie` headers and
-password, token, secret and API-key parameters. Request logs never include
-cookies, authorization headers or bodies. Run production with `debug =
-false`; production error responses stay plain.
+Development error pages redact `Authorization`/`Cookie` headers, webhook
+signature headers (`Stripe-Signature`, `X-Hub-Signature-256`,
+`X-Shopify-Hmac-Sha256`, `X-Slack-Signature`, `X-Slack-Request-Timestamp`)
+and password, token, secret and API-key parameters. Request logs never
+include cookies, authorization headers or bodies. Run production with
+`debug = false`; production error responses stay plain.
 
 ## Dependencies
 

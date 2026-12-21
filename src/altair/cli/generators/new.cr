@@ -1561,15 +1561,33 @@ module Altair
           # Webhooks — Altair
 
           ```crystal
-          verifier = Altair::Webhooks::Verifier.new(ENV["WEBHOOK_SECRET"])
-          verifier.verify!(request.body.to_s, request.headers["Stripe-Signature"]?)
+          class WebhooksController < ApplicationController
+            skip_before_action :verify_authenticity_token
+
+            def stripe : Nil
+              unless verify_webhook(secret: ENV["STRIPE_WEBHOOK_SECRET"]?,
+                                    scheme: :stripe, tolerance: 5.minutes)
+                return render text: "invalid signature",
+                              status: ::HTTP::Status::BAD_REQUEST
+              end
+              head :ok
+            end
+          end
           ```
 
-          The header is `t=<unix>,v1=<hmac>` over `"<timestamp>.<payload>"`.
-          Verification uses constant-time comparison, a five-minute tolerance,
-          and a one-shot in-memory replay cache. Skip CSRF for the webhook
-          action and verify the signature first. Multi-process deployments
-          should share replay state.
+          Schemes: `:stripe` (`Stripe-Signature` over `"{t}.{body}"`),
+          `:github` (`X-Hub-Signature-256: sha256=<hex>`), `:shopify`
+          (`X-Shopify-Hmac-Sha256` base64), `:slack` (`X-Slack-Signature` +
+          `X-Slack-Request-Timestamp` over `"v0:{ts}:{body}"`) and `:generic`
+          (`header:` or `header_name:` names the header; optional
+          `timestamp_header:`). `verify_webhook` returns false; `verify_webhook!`
+          raises `Altair::Webhooks::InvalidSignature` with `reason`
+          (`:missing_header`/`:expired`/`:bad_signature`). Verification reads the
+          raw pre-parse `request.body` and compares in constant time with a
+          five-minute timestamp tolerance; retries within the window pass twice,
+          so de-duplicate event ids in the application. Failure responses never
+          echo the secret or signature. `Altair::Webhooks::Verifier` remains
+          available for one-shot Stripe-style replay caches.
           MD
         end
 
@@ -1584,8 +1602,13 @@ module Altair
           - CORS: exact origins; `Vary: Origin` on origin-specific responses.
           - Rate limits: `trusted_headers` off unless behind a controlled proxy.
           - Body/upload limits: `max_body_size` and `max_upload_size`.
-          - Diagnostics: sensitive headers and password/reset-token parameters
-            are redacted. Run production with debug disabled.
+          - Webhooks: `verify_webhook`/`verify_webhook!` support `:stripe`,
+            `:github`, `:shopify`, `:slack` and `:generic` over the raw body in
+            constant time; `skip_before_action :verify_authenticity_token` and
+            verify before parsing.
+          - Diagnostics: sensitive headers (including webhook signature headers)
+            and password/reset-token parameters are redacted. Run production
+            with debug disabled.
           MD
         end
 

@@ -318,6 +318,83 @@ module Altair
       end
     end
 
+    # Verifies an inbound webhook against its HMAC-SHA256 signature over the
+    # raw request body. Returns false for a missing, malformed, stale or
+    # wrong signature instead of raising.
+    #
+    # Schemes: `:stripe` (`Stripe-Signature`), `:github`
+    # (`X-Hub-Signature-256`), `:shopify` (`X-Shopify-Hmac-Sha256`),
+    # `:slack` (`X-Slack-Signature` + `X-Slack-Request-Timestamp`) and
+    # `:generic` (supply the header name with `header:` or `header_name:`,
+    # optionally `timestamp_header:`). `header:` may also carry a raw
+    # signature value directly. The body is read from `request.body`, the
+    # pre-parse capture, so re-serializing JSON never changes what is
+    # verified.
+    def verify_webhook(secret : String?, header : String? = nil, scheme : Symbol = :stripe,
+                       tolerance : Time::Span = Altair::Webhooks::Schemes::DEFAULT_TOLERANCE,
+                       header_name : String? = nil, timestamp_header : String? = nil,
+                       now : Time = Time.utc) : Bool
+      verify_webhook_reason(
+        secret: secret, header: header, scheme: scheme, tolerance: tolerance,
+        header_name: header_name, timestamp_header: timestamp_header, now: now
+      ).nil?
+    end
+
+    # Like `verify_webhook`, but raises `Altair::Webhooks::InvalidSignature`
+    # with its `reason` (`:bad_signature`, `:expired` or `:missing_header`)
+    # instead of returning false.
+    def verify_webhook!(secret : String?, header : String? = nil, scheme : Symbol = :stripe,
+                        tolerance : Time::Span = Altair::Webhooks::Schemes::DEFAULT_TOLERANCE,
+                        header_name : String? = nil, timestamp_header : String? = nil,
+                        now : Time = Time.utc) : Bool
+      if reason = verify_webhook_reason(
+           secret: secret, header: header, scheme: scheme, tolerance: tolerance,
+           header_name: header_name, timestamp_header: timestamp_header, now: now
+         )
+        raise Altair::Webhooks::InvalidSignature.for(reason)
+      end
+      true
+    end
+
+    # Returns nil when the current request's webhook signature verifies,
+    # else the failure reason symbol (`:missing_header`, `:expired` or
+    # `:bad_signature`). Accepts the same options as `verify_webhook`.
+    def verify_webhook_reason(secret : String?, header : String? = nil, scheme : Symbol = :stripe,
+                              tolerance : Time::Span = Altair::Webhooks::Schemes::DEFAULT_TOLERANCE,
+                              header_name : String? = nil, timestamp_header : String? = nil,
+                              now : Time = Time.utc) : Symbol?
+      signature, timestamp = webhook_header_values(header, scheme, header_name, timestamp_header)
+      Altair::Webhooks::Schemes.verify(
+        request.body || "", secret, scheme, signature,
+        timestamp: timestamp, tolerance: tolerance, now: now
+      )
+    end
+
+    private def webhook_header_values(header : String?, scheme : Symbol,
+                                      header_name : String?, timestamp_header : String?)
+      headers = request.headers
+      default_name : String? = nil
+      case scheme
+      when :stripe  then default_name = Altair::Webhooks::Schemes::STRIPE_HEADER
+      when :github  then default_name = Altair::Webhooks::Schemes::GITHUB_HEADER
+      when :shopify then default_name = Altair::Webhooks::Schemes::SHOPIFY_HEADER
+      when :slack   then default_name = Altair::Webhooks::Schemes::SLACK_HEADER
+      end
+      signature = if name = header_name
+                    headers[name]?
+                  elsif header
+                    headers.has_key?(header) ? headers[header]? : header
+                  elsif default_name
+                    headers[default_name]?
+                  end
+      timestamp = if timestamp_header
+                    headers.has_key?(timestamp_header) ? headers[timestamp_header]? : timestamp_header
+                  elsif scheme == :slack
+                    headers[Altair::Webhooks::Schemes::SLACK_TIMESTAMP_HEADER]?
+                  end
+      {signature, timestamp}
+    end
+
     # True when the controller class (or an ancestor) declared
     # `protect_from_forgery` — the form helpers use it to decide whether to
     # embed the token field.
