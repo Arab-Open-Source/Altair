@@ -99,7 +99,12 @@ altair db:drop       # drop databases (refuses in production without --force)
 altair db:seed       # run db/seeds.cr
 altair assets:precompile  # fingerprint assets/ -> public/assets/
 altair jobs:work     # run background jobs
-altair jobs:stats    # print job counts
+altair jobs:stats    # print job counts (including discarded)
+altair jobs:list     # list jobs (--status/--queue/--job-class/--limit)
+altair jobs:show 42  # payload JSON and last error
+altair jobs:retry 42 # or --all-failed / --job-class FooJob
+altair jobs:discard 38  # dead-letter a failed job
+altair jobs:clear --done --older-than 7d  # --all required for failed
 ```
 
 ## Project structure

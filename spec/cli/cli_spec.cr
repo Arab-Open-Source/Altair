@@ -19,7 +19,8 @@ end
 module Altair::CLI
   describe ".project_command?" do
     it "recognizes app-context commands" do
-      %w[server routes db:migrate db:rollback db:seed].each do |command|
+      %w[server routes db:migrate db:rollback db:seed assets:precompile jobs:work jobs:stats
+        jobs:list jobs:show jobs:retry jobs:discard jobs:clear].each do |command|
         Altair::CLI.project_command?(command).should be_true
       end
     end
@@ -82,6 +83,7 @@ module Altair::CLI
     it "suggests close commands" do
       Altair::CLI.did_you_mean("servre").should contain("server")
       Altair::CLI.did_you_mean("intall").should contain("install")
+      Altair::CLI.did_you_mean("jobs:lst").should contain("jobs:list")
       Altair::CLI.did_you_mean("xyzabc").should be_empty
     end
 
@@ -98,6 +100,14 @@ module Altair::CLI
       help.should contain("--watch")
       help.should contain("--no-watch")
       help.should contain("--delay")
+    end
+
+    it "returns help for each jobs operations command" do
+      %w[jobs:list jobs:show jobs:retry jobs:discard jobs:clear].each do |command|
+        help = Altair::CLI.help_for(command)
+        help.should contain(command)
+        help.should contain("Usage: altair #{command}")
+      end
     end
   end
 end

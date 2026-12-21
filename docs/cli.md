@@ -100,7 +100,12 @@ to type `bin/`:
 | `altair db:seed` | Run the blocks registered in `db/seeds.cr`. |
 | `altair assets:precompile` | Fingerprint `assets/` into `public/assets/` and write the manifest. |
 | `altair jobs:work` | Run the background-jobs worker until interrupted. |
-| `altair jobs:stats` | Print background-job status counts. |
+| `altair jobs:stats` | Print background-job status counts (`pending`/`running`/`done`/`failed`/`discarded`). |
+| `altair jobs:list` | List background jobs newest first with aligned columns; filters: `--status`, `--queue`, `--job-class`, `--limit`. |
+| `altair jobs:show <id>` | Print one job's payload JSON, timestamps and last error. |
+| `altair jobs:retry <id>` | Re-queue a failed job (or `--all-failed` / `--job-class NAME`), resetting attempts and clearing `last_error`. |
+| `altair jobs:discard <id>` | Dead-letter a failed job as `discarded` so it is never claimed again. |
+| `altair jobs:clear` | Delete old rows with `--done` / `--discarded` / `--all` and `--older-than 7d`; failed rows require `--all` and pending/running rows are never touched. |
 
 `altair g scaffold ...` and the other generators write into the current
 project the same way. The project launcher itself (`bin/altair`, or

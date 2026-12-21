@@ -10,9 +10,25 @@ require "json"
 
 module Altair
   module Jobs
+    # One stored job row, as returned by `Queue.list` and `Queue.get`.
+    # Timestamps are parsed as UTC.
+    record JobRow,
+      id : Int64,
+      job_class : String,
+      payload : String,
+      queue : String,
+      run_at : Time,
+      status : String,
+      attempts : Int32,
+      last_error : String?,
+      created_at : Time?,
+      updated_at : Time?
+
     # Enqueues, claims and completes jobs. The steady path talks to the
     # application's database through `Altair::Record.connection`.
     class Queue
+      private COLUMNS = "id, job_class, payload, queue, run_at, status, attempts, last_error, created_at, updated_at"
+
       record PendingCall, job_name : String, payload : String, queue : String, run_at : Time
 
       # Whether enqueues collect in memory for specs instead of the table.
@@ -143,6 +159,125 @@ module Altair
           end
         end
         counts
+      end
+
+      # Lists job rows filtered by status, queue and job class, newest
+      # first. `status` nil lists every status; `limit` bounds the result.
+      def self.list(status : String? = nil, limit : Int32 = 20,
+                    queue : String? = nil, job_class : String? = nil) : Array(JobRow)
+        raise ArgumentError.new("limit must be non-negative") if limit < 0
+        ensure_table
+        conditions = [] of String
+        binds = [] of String | Int32
+        if s = status
+          conditions << "status = #{adapter.placeholder(binds.size)}"
+          binds << s
+        end
+        if q = queue
+          conditions << "queue = #{adapter.placeholder(binds.size)}"
+          binds << q
+        end
+        if jc = job_class
+          conditions << "job_class = #{adapter.placeholder(binds.size)}"
+          binds << jc
+        end
+        sql = "SELECT #{COLUMNS} FROM altair_jobs"
+        sql += " WHERE #{conditions.join(" AND ")}" unless conditions.empty?
+        sql += " ORDER BY updated_at DESC, id DESC LIMIT #{adapter.placeholder(binds.size)}"
+        binds << limit
+        rows = [] of JobRow
+        connection.query(sql, values: binds) do |rs|
+          rs.each { rows << read_job_row(rs) }
+        end
+        rows
+      end
+
+      # Returns the job row with `id`, or nil when no such row exists.
+      def self.get(id : Int64) : JobRow?
+        ensure_table
+        connection.query_one?(
+          "SELECT #{COLUMNS} FROM altair_jobs WHERE id = #{adapter.placeholder(0)}",
+          id
+        ) { |rs| read_job_row(rs) }
+      end
+
+      # Re-queues a failed job: flips it to pending, resets attempts and
+      # clears `last_error`. Guarded on `status = 'failed'` so a concurrent
+      # claim or retry cannot produce duplicate work. Returns whether a row
+      # changed.
+      def self.retry(id : Int64) : Bool
+        ensure_table
+        result = connection.exec(
+          "UPDATE altair_jobs SET status = 'pending', attempts = 0, last_error = NULL, " \
+          "updated_at = #{adapter.placeholder(0)} " \
+          "WHERE id = #{adapter.placeholder(1)} AND status = 'failed'",
+          timestamp(Time.utc), id
+        )
+        result.rows_affected == 1
+      end
+
+      # Parks a failed job as discarded (dead-letter) so it is never
+      # claimed again. Guarded on `status = 'failed'`. Returns whether a
+      # row changed.
+      def self.discard(id : Int64) : Bool
+        ensure_table
+        result = connection.exec(
+          "UPDATE altair_jobs SET status = 'discarded', updated_at = #{adapter.placeholder(0)} " \
+          "WHERE id = #{adapter.placeholder(1)} AND status = 'failed'",
+          timestamp(Time.utc), id
+        )
+        result.rows_affected == 1
+      end
+
+      # Deletes rows whose status is in `statuses` and whose `updated_at`
+      # is older than `older_than`. Running rows are never touched. Returns
+      # the number of deleted rows.
+      def self.clear(statuses : Array(String), older_than : Time) : Int64
+        selected = statuses.reject { |status| status == "running" }
+        selected.uniq!
+        return 0_i64 if selected.empty?
+        ensure_table
+        cutoff = timestamp(older_than)
+        total = 0_i64
+        selected.each do |status|
+          result = connection.exec(
+            "DELETE FROM altair_jobs WHERE status = #{adapter.placeholder(0)} " \
+            "AND updated_at < #{adapter.placeholder(1)}",
+            status, cutoff
+          )
+          total += result.rows_affected
+        end
+        total
+      end
+
+      private def self.read_job_row(rs : DB::ResultSet) : JobRow
+        JobRow.new(
+          id: rs.read(Int64),
+          job_class: rs.read(String),
+          payload: rs.read(String),
+          queue: rs.read(String),
+          run_at: parse_timestamp(rs.read(String)),
+          status: rs.read(String),
+          attempts: rs.read(Int32),
+          last_error: rs.read(String?),
+          created_at: read_optional_timestamp(rs),
+          updated_at: read_optional_timestamp(rs)
+        )
+      end
+
+      private def self.read_optional_timestamp(rs : DB::ResultSet) : Time?
+        value = rs.read(String?)
+        value ? parse_timestamp(value) : nil
+      end
+
+      private def self.parse_timestamp(value : String) : Time
+        Time::Format::RFC_3339.parse(value)
+      rescue Time::Format::Error
+        Time.parse(value, "%F %T", location: Time::Location::UTC)
+      end
+
+      private def self.timestamp(time : Time) : String
+        time.to_utc.to_s("%FT%T.%9NZ")
       end
 
       private def self.connection : Altair::Record::Connection

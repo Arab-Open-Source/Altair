@@ -25,6 +25,16 @@ when "jobs:work"
   exit Altair::CLI::Project.jobs_work(Blog)
 when "jobs:stats"
   exit Altair::CLI::Project.jobs_stats(Blog)
+when "jobs:list"
+  exit Altair::CLI::Project.jobs_list(Blog, ARGV[1..])
+when "jobs:show"
+  exit Altair::CLI::Project.jobs_show(Blog, ARGV[1..])
+when "jobs:retry"
+  exit Altair::CLI::Project.jobs_retry(Blog, ARGV[1..])
+when "jobs:discard"
+  exit Altair::CLI::Project.jobs_discard(Blog, ARGV[1..])
+when "jobs:clear"
+  exit Altair::CLI::Project.jobs_clear(Blog, ARGV[1..])
 else
   exit Altair::CLI.run(ARGV)
 end

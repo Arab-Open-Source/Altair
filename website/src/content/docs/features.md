@@ -122,7 +122,10 @@ Shipped, demonstrated end to end in `examples/blog` (the closing wave added join
   concurrent workers never double-run a row, failures retry with
   exponential backoff inside a per-job budget, `altair jobs:work` runs
   the worker with graceful shutdown, `altair jobs:stats` prints status
-  counts, and test mode collects enqueues for synchronous draining
+  counts, `jobs:list` / `jobs:show` inspect rows, `jobs:retry` re-queues
+  failed jobs, `jobs:discard` dead-letters them, `jobs:clear` prunes old
+  rows with production confirmation guards, and test mode collects enqueues
+  for synchronous draining
 
 ## Performance hardening
 
