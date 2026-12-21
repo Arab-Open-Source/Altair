@@ -63,7 +63,10 @@ Nothing ships unless someone can look at it, click it, and see it work.
   with compile-checked `enqueue`/`enqueue_in`/`enqueue_at`, a lazily-created
   `altair_jobs` table, atomic claiming so concurrent workers never
   double-run, exponential-backoff retries inside a per-job budget,
-  `altair jobs:work` / `jobs:stats` commands, and an in-memory test mode).
+  `altair jobs:work` / `jobs:stats` commands, recurring schedules
+  (`config.jobs.recurring` with `every:`/`at:` or `cron:`/`tz:`),
+  `jobs:list`/`jobs:show`/`jobs:retry`/`jobs:discard`/`jobs:clear`, and an
+  in-memory test mode).
   `examples/blog` demonstrates all of it end to end. Phase 7 fully complete: joins (table-qualified where,
   DISTINCT, COUNT(DISTINCT)), has_many :through (inferred source),
   polymorphic associations, cache layer (Memory + Redis), storage

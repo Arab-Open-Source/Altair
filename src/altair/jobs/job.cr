@@ -33,14 +33,20 @@ module Altair
 
       macro inherited
         Altair::Jobs::Job.registry[{{ @type.name.stringify }}] = {{ @type }}
+
+        # Jobs without `params` take the empty payload object, so recurring
+        # schedules can enqueue them without arguments. A class that
+        # declares `params` replaces this with the generated decoder.
+        def self.from_payload(raw : String) : self
+          new
+        end
       end
 
       # Rebuilds a job instance from a stored payload. Every `params`
-      # subclass overrides this; jobs without `params` hit the default
-      # below — a clear runtime message instead of a compile-time
-      # `Job+.class` virtual-dispatch failure when the worker claims a
-      # row while the application defines no jobs (as regression #cm_061
-      # proved with `twitter`).
+      # subclass overrides this; the base class itself still raises a clear
+      # runtime message instead of failing virtual dispatch when a worker
+      # claims a row while the application defines no jobs (as regression
+      # #cm_061 proved with `twitter`).
       def self.from_payload(raw : String) : self
         raise Altair::Error.new(
           "#{self} declares no `params` — add a `params` declaration or " \

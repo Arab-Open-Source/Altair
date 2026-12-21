@@ -270,6 +270,7 @@ module Altair
             {"src/app/controllers/application_controller.cr", application_controller},
             {"src/app/views/layouts/application.ecr", application_layout},
             {"src/app/models/.gitkeep", ""},
+            {"src/app/jobs/.gitkeep", ""},
             {"db/schema.cr", schema},
             {"db/migrations/.gitkeep", ""},
             {"db/seeds.cr", seeds},
@@ -358,6 +359,7 @@ module Altair
             io << "require \"../db/seeds\"\n"
             io << "require \"../src/app/models/**\"\n"
             io << "require \"../src/app/controllers/**\"\n"
+            io << "require \"../src/app/jobs/**\"\n"
             io << "require \"../src/config/application\"\n"
             io << "require \"../src/config/routes\"\n"
             io << "\n"
@@ -429,6 +431,7 @@ module Altair
             io << "require \"../db/migrations/**\"\n"
             io << "require \"./app/models/**\"\n"
             io << "require \"./app/controllers/**\"\n"
+            io << "require \"./app/jobs/**\"\n"
             io << "require \"./config/application\"\n"
             io << "require \"./config/routes\"\n"
             io << "\n"
@@ -958,6 +961,12 @@ module Altair
           SendEmailJob.enqueue(user_id: 1_i64, subject: "Hi")
           SendEmailJob.enqueue_in(2.hours, user_id: 1_i64, subject: "Hi")
           # bin/altair jobs:work  /  jobs:stats  /  jobs:list  /  jobs:retry  /  jobs:clear
+
+          config.jobs.recurring do |schedule|
+            schedule.add CleanupJob, every: 1.day, at: "03:00"
+            schedule.add SyncPricesJob, every: 15.minutes
+            schedule.add WeeklyReportJob, cron: "0 9 * * 5", tz: "Africa/Cairo"
+          end
           ```
 
           ## Assets
@@ -1364,6 +1373,7 @@ module Altair
           ```
 
           Operations: `Queue.list`, `Queue.get`, `Queue.retry`, `Queue.discard`, `Queue.clear` back the CLI with bound queries. Retry resets attempts and clears `last_error`; discarded rows are never claimed; `clear` never touches pending or running rows. Destructive production forms prompt unless `--force`.
+          Recurring schedules: `config.jobs.recurring { |schedule| schedule.add CleanupJob, every: 1.day, at: "03:00"; schedule.add SyncJob, every: 15.minutes; schedule.add ReportJob, cron: "0 9 * * 5", tz: "Africa/Cairo" }`. Schedules default to `config.jobs.time_zone` (UTC unless set), validate unknown job classes/cron/time zones at boot, enqueue ordinary rows carrying `schedule_name`, claim each occurrence atomically across workers, and run a single catch-up after downtime. `Queue.run_due_schedules(now)` triggers due schedules synchronously (including test mode); `Worker.new(clock: -> { time })` injects a clock.
           Retry: exponential backoff (2s doubling, cap 5m) until `jobs_max_attempts` (default 5); `max_attempts` overridable per job.
           Test mode: `Altair::Jobs::Queue.test_mode = true` collects enqueues; drain via `Worker#execute`.
           MD
@@ -1432,7 +1442,7 @@ module Altair
           `config/database.yml` per-env URLs; `.env` (real ENV wins; `.env.<env>` overrides `.env`) merged at boot via `Altair::Config::DotEnv` / `Database`. `ENV["DATABASE_URL"]` overrides everything.
           Pool: `db_max_pool_size` 10, `db_initial_pool_size` 2, `db_max_idle_pool_size` 2, `db_checkout_timeout` 5s, `db_query_timeout` 5s.
           Databases: `bin/altair db:create` / `db:drop` manage every env in database.yml (PG through the maintenance db; drop guarded in production).
-          Jobs: `jobs_poll_interval`, `jobs_max_attempts`, `jobs_queues`. Router: `router_cache_size` 1024.
+          Jobs: `jobs_poll_interval`, `jobs_max_attempts`, `jobs_queues`; `config.jobs.recurring` schedules (`every:`/`at:` or 5-field `cron:`, `tz:`); `config.jobs.time_zone` (or `config.time_zone`, default UTC). Router: `router_cache_size` 1024.
           Limits: `max_body_size` (2 MB) and `max_upload_size` per multipart file.
           Mail: configure `Altair::Mail` in `src/config/application.cr`; generated apps
           use SMTP env vars in production and `tmp/mail` in development.

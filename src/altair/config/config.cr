@@ -219,6 +219,29 @@ module Altair
     # The queues a background worker drains, in priority order.
     property jobs_queues : Array(String) = ["default"]
 
+    # Recurring background-job schedules and their default time zone.
+    # Configure declaratively at boot:
+    #
+    # ```
+    # config.jobs.recurring do |schedule|
+    #   schedule.add CleanupJob, every: 1.day, at: "03:00"
+    #   schedule.add SyncJob, every: 15.minutes
+    #   schedule.add ReportJob, cron: "0 9 * * 5", tz: "Africa/Cairo"
+    # end
+    # ```
+    getter jobs : Altair::Jobs::Config = Altair::Jobs::Config.new
+
+    # The application time zone name shared with recurring schedules.
+    def time_zone : String
+      @jobs.time_zone
+    end
+
+    # Sets the application time zone name (also used as the default for
+    # recurring schedules).
+    def time_zone=(zone : String) : Nil
+      @jobs.time_zone = zone
+    end
+
     # Whether the development-mode N+1 detector is active. It counts
     # identical queries within a request and logs a warning above
     # `n_plus_one_threshold`; only armed in the Development environment,

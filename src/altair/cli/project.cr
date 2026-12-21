@@ -274,6 +274,13 @@ module Altair
           width = counts.keys.max_of(&.size)
           counts.each { |status, count| io.puts "#{status.ljust(width)}  #{count}" }
         end
+        schedule_counts = Altair::Jobs::Queue.stats_by_schedule
+        unless schedule_counts.empty?
+          io.puts ""
+          io.puts "Scheduled jobs:"
+          width = schedule_counts.keys.max_of(&.size)
+          schedule_counts.each { |name, count| io.puts "#{name.ljust(width)}  #{count}" }
+        end
         0
       end
 
@@ -310,13 +317,14 @@ module Altair
             io.puts "No jobs matched."
             return 1
           end
-          headers = ["ID", "STATUS", "JOB", "QUEUE", "ATTEMPTS", "LAST ERROR", "UPDATED"]
+          headers = ["ID", "STATUS", "JOB", "QUEUE", "SCHEDULE", "ATTEMPTS", "LAST ERROR", "UPDATED"]
           table = rows.map do |row|
             [
               row.id.to_s,
               row.status,
               row.job_class,
               row.queue,
+              row.schedule_name || "-",
               row.attempts.to_s,
               display_job_error(row.last_error),
               format_job_time(row.updated_at),
@@ -350,6 +358,7 @@ module Altair
             {"Job", "#{row.job_class} (id #{row.id})"},
             {"Status", "#{row.status} (attempts #{row.attempts})"},
             {"Queue", row.queue},
+            {"Schedule", row.schedule_name || "-"},
             {"Run at", format_job_time(row.run_at)},
             {"Enqueued", format_job_time(row.created_at)},
             {"Updated", format_job_time(row.updated_at)},

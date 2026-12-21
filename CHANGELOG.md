@@ -19,6 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   destructive forms prompt unless `--force`. Backed by typed
   `Altair::Jobs::Queue` methods `list`, `get`, `retry`, `discard` and
   `clear`, returning `Altair::Jobs::JobRow` rows with UTC timestamps.
+- **Recurring/scheduled jobs** — `config.jobs.recurring` declares schedules
+  in code with `every:` (optional `at:` time-of-day anchor) or standard
+  5-field `cron:` expressions and per-schedule `tz:` (defaulting to
+  `config.jobs.time_zone`, UTC). The existing `jobs:work` loop enqueues due
+  occurrences as ordinary `altair_jobs` rows carrying their
+  `schedule_name`; a lazily-created `altair_schedules` table tracks next due
+  times and a conditional UPDATE inside a transaction guarantees one enqueue
+  across concurrent workers. Downtime yields a single catch-up run with no
+  burst, `Queue.run_due_schedules(now)` triggers due schedules synchronously
+  (including test mode), and unknown job classes or invalid expressions/time
+  zones raise `Altair::ConfigurationError` at registration.
 
 ### Changed
 

@@ -17,6 +17,7 @@ module Altair
       job_class : String,
       payload : String,
       queue : String,
+      schedule_name : String?,
       run_at : Time,
       status : String,
       attempts : Int32,
@@ -27,9 +28,13 @@ module Altair
     # Enqueues, claims and completes jobs. The steady path talks to the
     # application's database through `Altair::Record.connection`.
     class Queue
-      private COLUMNS = "id, job_class, payload, queue, run_at, status, attempts, last_error, created_at, updated_at"
+      private COLUMNS = "id, job_class, payload, queue, schedule_name, run_at, status, attempts, last_error, created_at, updated_at"
 
-      record PendingCall, job_name : String, payload : String, queue : String, run_at : Time
+      record PendingCall, job_name : String, payload : String, queue : String, run_at : Time,
+        schedule_name : String? = nil
+
+      @@schema_lock = Mutex.new
+      @@schema_checked_connection : Altair::Record::Connection? = nil
 
       # Whether enqueues collect in memory for specs instead of the table.
       class_property? test_mode : Bool = false
@@ -50,27 +55,68 @@ module Altair
           "CREATE TABLE IF NOT EXISTS altair_jobs (" \
           "id INTEGER PRIMARY KEY AUTOINCREMENT, " \
           "job_class TEXT NOT NULL, payload TEXT NOT NULL, " \
-          "queue TEXT NOT NULL DEFAULT 'default', " \
+          "queue TEXT NOT NULL DEFAULT 'default', schedule_name TEXT, " \
           "run_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', " \
           "attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, " \
           "created_at TEXT, updated_at TEXT)"
         )
+        ensure_schedule_name_column
+      end
+
+      # Lazily adds `schedule_name` to tables created before recurring
+      # schedules existed, so no migration is needed to upgrade.
+      private def self.ensure_schedule_name_column : Nil
+        conn = connection
+        return if @@schema_checked_connection == conn
+        @@schema_lock.synchronize do
+          return if @@schema_checked_connection == conn
+          unless has_schedule_name_column?(conn)
+            conn.exec("ALTER TABLE altair_jobs ADD COLUMN schedule_name TEXT")
+          end
+          @@schema_checked_connection = conn
+        end
+      end
+
+      private def self.has_schedule_name_column?(conn : Altair::Record::Connection) : Bool
+        if conn.adapter.class.name.includes?("SQLite")
+          found = false
+          conn.query("PRAGMA table_info(altair_jobs)") do |rs|
+            rs.each do
+              rs.read(Int32)
+              name = rs.read(String)
+              rs.read(String)
+              rs.read(Int32)
+              rs.read(String?)
+              rs.read(Int32)
+              found = true if name == "schedule_name"
+            end
+          end
+          found
+        else
+          count = conn.query_one(
+            "SELECT COUNT(*) FROM information_schema.columns " \
+            "WHERE table_name = 'altair_jobs' AND column_name = 'schedule_name'"
+          ) { |rs| rs.read(Int64) }
+          count > 0
+        end
       end
 
       # Inserts one job row, due immediately unless `run_at` is given.
+      # `schedule_name` marks rows enqueued by a recurring schedule.
       # Returns the row id.
       def self.enqueue(job_class : String, payload : String,
-                       queue : String = "default", run_at : Time = Time.utc) : Int64
+                       queue : String = "default", run_at : Time = Time.utc,
+                       schedule_name : String? = nil) : Int64
         if test_mode?
-          enqueued << PendingCall.new(job_class, payload, queue, run_at)
+          enqueued << PendingCall.new(job_class, payload, queue, run_at, schedule_name)
           return -(enqueued.size.to_i64)
         end
         ensure_table
         now = Time.utc.to_s("%FT%T.%9NZ")
         result = connection.exec(
-          "INSERT INTO altair_jobs (job_class, payload, queue, run_at, status, attempts, created_at, updated_at) " \
-          "VALUES (?, ?, ?, ?, 'pending', 0, ?, ?)",
-          job_class, payload, queue, run_at.to_s("%FT%T.%9NZ"), now, now
+          "INSERT INTO altair_jobs (job_class, payload, queue, run_at, status, attempts, created_at, updated_at, schedule_name) " \
+          "VALUES (?, ?, ?, ?, 'pending', 0, ?, ?, ?)",
+          job_class, payload, queue, run_at.to_s("%FT%T.%9NZ"), now, now, schedule_name
         )
         connection.last_insert_id(result)
       end
@@ -156,6 +202,23 @@ module Altair
             status = rs.read(String)
             count = rs.read(Int64)
             counts[status] = count
+          end
+        end
+        counts
+      end
+
+      # Counts jobs enqueued by each recurring schedule.
+      def self.stats_by_schedule : Hash(String, Int64)
+        ensure_table
+        counts = Hash(String, Int64).new(0)
+        connection.query(
+          "SELECT schedule_name, COUNT(*) FROM altair_jobs " \
+          "WHERE schedule_name IS NOT NULL GROUP BY schedule_name"
+        ) do |rs|
+          rs.each do
+            name = rs.read(String)
+            count = rs.read(Int64)
+            counts[name] = count
           end
         end
         counts
@@ -256,6 +319,7 @@ module Altair
           job_class: rs.read(String),
           payload: rs.read(String),
           queue: rs.read(String),
+          schedule_name: rs.read(String?),
           run_at: parse_timestamp(rs.read(String)),
           status: rs.read(String),
           attempts: rs.read(Int32),

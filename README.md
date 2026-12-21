@@ -69,7 +69,7 @@ What is already in place:
 | Testing utilities | `Altair::Test.boot` with a `configure:` hook, stateless HTTP helpers plus a cookie-jar `Test::Client` with redirect following, `migrate!` and transactional wrappers |
 | Full authentication | `altair g auth` writes model + migration + controllers + views + routes; `password_auth` macro hashes through PBKDF2-SHA256 (`Altair::Auth::PasswordHasher`) |
 | Asset pipeline | `altair assets:precompile` fingerprints `assets/` into `public/assets/` with a manifest; `stylesheet_link_tag` / `javascript_asset_tag` / `asset_url`; immutable caching |
-| Background jobs | typed `params` jobs, compile-checked `enqueue`/`enqueue_in`/`enqueue_at`, lazy `altair_jobs` table, atomic claiming, backoff retries, `altair jobs:work` / `jobs:stats` / `jobs:list` / `jobs:show` / `jobs:retry` / `jobs:discard` / `jobs:clear`, typed `Queue` operations, in-memory test mode |
+| Background jobs | typed `params` jobs, compile-checked `enqueue`/`enqueue_in`/`enqueue_at`, lazy `altair_jobs` table, atomic claiming, backoff retries, declarative recurring schedules (`config.jobs.recurring` with `every:`/`at:` or 5-field `cron:`/`tz:`, atomic single-fire, catch-up), `altair jobs:work` / `jobs:stats` / `jobs:list` / `jobs:show` / `jobs:retry` / `jobs:discard` / `jobs:clear`, typed `Queue` operations, in-memory test mode |
 | ORM (`Altair::Record`) | adapter interface + SQLite3 and PostgreSQL adapters, connection pooling (warm defaults 2/2/10), migrations DSL + runner, `db/schema.cr` generation, CRUD + finders, validations (`valid?` + errors), timestamps + callbacks, associations (`belongs_to` / `has_many` / `has_one`) with batched eager loading, `dependent:` handling, `validates_uniqueness_of` and the list/range/format/confirmation rules, multi-database support via `ALTAIR_DB_URL`, `find_each` batching that keeps filters and preloaders, `COUNT(*)` relation counting, parallel execution on boot, and a development N+1 detector |
 | Read replicas | `config.db_replica_url` routes plain SELECTs to a replica; writes, transactions and `Relation#on_primary` stay on the primary, with per-fiber read stickiness after a write, request cleanup, failover cooldown and per-target query metrics — experimental (`examples/read_replica_postgres` is the streaming-replica demo) |
 | Deployment | `altair new` generates a multi-stage Dockerfile (Crystal 1.22.3, static image), `.dockerignore` and Compose for SQLite, PostgreSQL and `--api`; non-root runtime, `/health` HEALTHCHECK, asset precompile, named data volumes, explicit migrations via `docker compose run --rm web ./bin/altair db:migrate`, secrets from the environment |
@@ -159,8 +159,11 @@ streaming replication with the experimental replica routing.
   inside a per-job attempt budget, `altair jobs:work` / `jobs:stats`
   commands with graceful shutdown, inspection and recovery via `jobs:list` /
   `jobs:show` / `jobs:retry` / `jobs:discard` / `jobs:clear` (backed by typed
-  `Queue` methods, with production confirmation guards), and an in-memory
-  test mode that drains synchronously in specs.
+  `Queue` methods, with production confirmation guards), declarative
+  recurring schedules in `config.jobs.recurring` (`every:`/`at:` or 5-field
+  `cron:` with time zones, atomically claimed per occurrence, single catch-up
+  after downtime), and an in-memory test mode that drains synchronously in
+  specs.
 - **Asset pipeline** — `assets/` compiles into fingerprinted files under
   `public/assets/` plus a manifest (`altair assets:precompile`);
   `stylesheet_link_tag`, `javascript_asset_tag` and `asset_url` prefer the

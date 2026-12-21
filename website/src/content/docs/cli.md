@@ -104,7 +104,7 @@ need to type `bin/`:
 | `altair db:drop` | Drop those databases. Refuses in production without `--force`. |
 | `altair db:seed` | Run the blocks registered in `db/seeds.cr`. |
 | `altair assets:precompile` | Fingerprint `assets/` into `public/assets/` and write the manifest the view helpers resolve through. |
-| `altair jobs:work` | Run the background-jobs worker until interrupted (graceful SIGINT/SIGTERM shutdown). |
+| `altair jobs:work` | Run the background-jobs worker until interrupted (graceful SIGINT/SIGTERM shutdown); due recurring schedules are enqueued on the same loop. |
 | `altair jobs:stats` | Print background-job status counts (`pending`/`running`/`done`/`failed`/`discarded`). |
 | `altair jobs:list` | List background jobs newest first with aligned columns, filtered by `--status`, `--queue`, `--job-class` and `--limit`. |
 | `altair jobs:show <id>` | Print one job's payload JSON, timestamps and last error. |
