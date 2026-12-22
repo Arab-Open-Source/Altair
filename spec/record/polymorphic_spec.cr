@@ -66,11 +66,12 @@ describe "polymorphic associations" do
 
     notes = Note.all.to_a
     queries = 0
-    Altair::Record.on_query { |_sql, _dur| queries += 1 }
-    resolved = notes.map(&.notable)
-    # one query per distinct type (Post + Video) — not one per note
-    queries.should eq(2)
-    resolved.compact_map(&.class.name).size.should eq(2)
+    Altair::Record.with_hooks(query: ->(_sql : String, _dur : Time::Span) { queries += 1 }) do
+      resolved = notes.map(&.notable)
+      # one query per distinct type (Post + Video) — not one per note
+      queries.should eq(2)
+      resolved.compact_map(&.class.name).size.should eq(2)
+    end
   end
 
   it "has_many :as filters by owner type" do

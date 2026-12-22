@@ -3,15 +3,16 @@
 # Specs for the association macros (`belongs_to`, `has_many`, `has_one`):
 # lazy accessors and their caches, `dependent:` handling, the batched
 # eager loading behind `Relation#includes`, and the `Relation` object
-# `Model.all` returns. Query counts are asserted through the
-# `Altair::Record.on_query` hook — eager loading must never degrade into
-# one query per record.
+# `Model.all` returns. Query counts are asserted through the scoped
+# instrumentation hooks (`with_hooks(query: ...)`) — eager loading must
+# never degrade into one query per record.
 require "./model_fixtures_spec"
 
 private def queries(&block : -> Nil) : Int32
   count = 0
-  Altair::Record.on_query { |_sql, _duration| count += 1 }
-  block.call
+  Altair::Record.with_hooks(query: ->(_sql : String, _duration : Time::Span) { count += 1 }) do
+    block.call
+  end
   count
 end
 

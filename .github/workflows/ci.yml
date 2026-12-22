@@ -178,6 +178,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  test-record-reverse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: altair_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+      - name: Install shards
+        run: shards install
+      - name: Reverse-order record specs
+        run: |
+          set -o pipefail
+          files=$(find spec/record -name '*_spec.cr' | sort -r)
+          timeout 8m crystal spec $files 2>&1 | tee /tmp/altair-record-reverse.log
+        env:
+          ALTAIR_TEST_PG_URL: postgres://postgres:postgres@localhost:5432/altair_test
+      - name: Upload record reverse spec log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: altair-record-reverse-spec-log
+          path: /tmp/altair-record-reverse.log
+          if-no-files-found: ignore
+          retention-days: 7
+
   test-windows:
     runs-on: windows-latest
     timeout-minutes: 20

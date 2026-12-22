@@ -29,18 +29,19 @@ describe "has_many :through" do
     PostTag.create(post_id: post2.id, tag_id: tag.id)
 
     queried = 0
-    Altair::Record.on_query { |_sql, _dur| queried += 1 }
-    # 1 for posts, 1 for tags through, but not per post
-    posts = Post.all.includes(:tags).order(:title).to_a
-    # We don't count exactly, but should be 2 queries total (posts + tags)
-    # The on_query hook counts all queries including setup, so we check relative
-    posts.size.should eq(2)
-    posts[0].tags.compact_map(&.name).should eq(["shared"])
-    posts[1].tags.compact_map(&.name).should eq(["shared"])
-    # Access again should not query
-    before = queried
-    posts[0].tags
-    queried.should eq(before)
+    Altair::Record.with_hooks(query: ->(_sql : String, _dur : Time::Span) { queried += 1 }) do
+      # 1 for posts, 1 for tags through, but not per post
+      posts = Post.all.includes(:tags).order(:title).to_a
+      # We don't count exactly, but should be 2 queries total (posts + tags)
+      # The hook counts all queries including setup, so we check relative
+      posts.size.should eq(2)
+      posts[0].tags.compact_map(&.name).should eq(["shared"])
+      posts[1].tags.compact_map(&.name).should eq(["shared"])
+      # Access again should not query
+      before = queried
+      posts[0].tags
+      queried.should eq(before)
+    end
   end
 
   it "infers source when not given" do

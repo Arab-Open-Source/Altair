@@ -191,8 +191,9 @@ describe Altair::Record::Model do
     it "writes only the columns that actually changed" do
       post = Post.create(title: "Before", body: "b", views: 1, published: true)
       sql = ""
-      Altair::Record.on_query { |statement, _duration| sql = statement }
-      post.update(title: "After")
+      Altair::Record.with_hooks(query: ->(statement : String, _duration : Time::Span) { sql = statement }) do
+        post.update(title: "After")
+      end
       set_clause = sql[/SET ([^W]*)/, 1]
       set_clause.should contain "title"
       set_clause.should_not contain "body"
@@ -204,8 +205,11 @@ describe Altair::Record::Model do
       post = Post.create(title: "Fresh", views: 3)
       reloaded = Post.find!(post.id.not_nil!)
       updates = [] of String
-      Altair::Record.on_query { |statement, _duration| updates << statement if statement.starts_with?("UPDATE") }
-      reloaded.save
+      Altair::Record.with_hooks(query: ->(statement : String, _duration : Time::Span) {
+        updates << statement if statement.starts_with?("UPDATE")
+      }) do
+        reloaded.save
+      end
       updates.should be_empty
       reloaded.views.should eq(3)
     end
