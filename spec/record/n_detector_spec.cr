@@ -55,6 +55,26 @@ describe Altair::Record::NDetector do
     SpecApp.instance.config.n_plus_one_threshold = 3
   end
 
+  it "removes its hook when disarmed and keeps one hook across re-arms" do
+    with_environment(Altair::Env::Development) do
+      arm_detector
+      Altair::Record::NDetector.enabled?.should be_true
+      Altair::Record.hook_registered?(:query, id: :n_detector).should be_true
+      Altair::Record.hook_count(:query).should eq(1)
+
+      Altair::Record::NDetector.enable(Altair::Env::Test, true, 3)
+      Altair::Record::NDetector.enabled?.should be_false
+      Altair::Record.hook_registered?(:query, id: :n_detector).should be_false
+      Altair::Record.hook_count(:query).should eq(0)
+
+      Altair::Record::NDetector.enable(Altair::Env::Development, true, 3)
+      Altair::Record::NDetector.enable(Altair::Env::Development, true, 3)
+      Altair::Record.hook_count(:query).should eq(1)
+    end
+  ensure
+    Altair::Record::NDetector.reset!
+  end
+
   it "does not arm outside the Development environment" do
     with_environment(Altair::Env::Test) do
       arm_detector

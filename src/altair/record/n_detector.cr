@@ -12,8 +12,9 @@
 module Altair
   module Record
     class NDetector
+      # The query hook id the detector registers and removes.
+      HOOK_ID = :n_detector
       @@enabled = false
-      @@registered = false
       @@threshold = 3
       @@lock = Mutex.new
       @@counts = {} of Fiber => Hash(String, Int32)
@@ -24,25 +25,30 @@ module Altair
       end
 
       # Arms the detector when the environment and configuration allow it,
-      # registering the query hook once. Called whenever a request handler
-      # is built for an application.
+      # ensuring exactly one named query hook is registered; otherwise it
+      # disarms the detector and removes the hook. Called whenever a request
+      # handler is built for an application.
       def self.enable(env : Altair::Env, detect : Bool, threshold : Int32) : Nil
         @@lock.synchronize do
           @@threshold = threshold
           @@enabled = env.development? && detect && threshold > 0
-          register if @@enabled && !@@registered
         end
+        if @@enabled
+          register
+        else
+          unregister
+        end
+        nil
       end
 
-      # Clears the armed state and forgets the registration, so the next
-      # `enable` re-registers the query hook. The spec suite's handler
-      # snapshot/restore wipes the registries wholesale; without this reset
-      # the detector would believe its hook is still attached.
+      # Clears the armed state and removes the query hook when present, so
+      # the detector and the handler table cannot disagree.
       def self.reset! : Nil
         @@lock.synchronize do
           @@enabled = false
-          @@registered = false
+          @@counts.clear
         end
+        unregister
       end
 
       # Starts a fresh counting window for the calling fiber's request.
@@ -58,7 +64,7 @@ module Altair
       end
 
       private def self.register : Nil
-        Altair::Record.on_query do |sql, _duration|
+        Altair::Record.on_query(id: HOOK_ID) do |sql, _duration|
           if @@enabled
             if counts = @@lock.synchronize { @@counts[Fiber.current]? }
               n = counts[sql] += 1
@@ -71,7 +77,11 @@ module Altair
             end
           end
         end
-        @@registered = true
+      end
+
+      private def self.unregister : Nil
+        return unless Altair::Record.hook_registered?(:query, id: HOOK_ID)
+        Altair::Record.remove_hook(:query, id: HOOK_ID)
       end
     end
   end

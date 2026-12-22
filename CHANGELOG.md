@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Record hook lifecycle APIs** — `Altair::Record.on_query`,
+  `on_query_event` and `on_checkout` accept an optional `id:` so a
+  registration can be replaced in place or removed with `remove_hook`
+  (unknown ids and kinds raise `ArgumentError`); `hook_registered?` and
+  `hook_count` inspect the tables. `with_hooks` registers handlers for the
+  duration of a block and restores the previous tables even on raise.
+  `clear_handlers!` now also resets the N+1 detector and admission gate, the
+  spec harness resets global state before every example (with an explicit
+  `SpecState.without_reset` opt-out), and CI runs `spec/record` in reverse
+  order.
 - **Jobs operations CLI** — `bin/altair jobs:list` (filters for status,
   queue, job class and limit), `jobs:show <id>` (payload JSON and last
   error), `jobs:retry <id>` / `--all-failed` / `--job-class` (resets

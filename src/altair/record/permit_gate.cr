@@ -14,8 +14,9 @@
 module Altair
   module Record
     class PermitGate
+      # The checkout hook id the gate registers and removes.
+      HOOK_ID = :permit_gate
       @@enabled = false
-      @@registered = false
       @@semaphore : Altair::Concurrency::Semaphore? = nil
       @@timeout = 5.seconds
       @@lock = Mutex.new
@@ -26,33 +27,49 @@ module Altair
       end
 
       # Arms the gate with `max_active` concurrent connections when the
-      # value is positive, registering the checkout hook once. A
-      # non-positive value disarms it. Called whenever a request handler is
-      # built for an application. `timeout` bounds how long a fiber waits on
-      # the FIFO gate; past the deadline it raises
-      # `Altair::Concurrency::Timeout` instead of waiting forever, and no
-      # permit is left stranded.
+      # value is positive, ensuring exactly one named checkout hook is
+      # registered. A non-positive value disarms it and removes the hook.
+      # Called whenever a request handler is built for an application.
+      # `timeout` bounds how long a fiber waits on the FIFO gate; past the
+      # deadline it raises `Altair::Concurrency::Timeout` instead of waiting
+      # forever, and no permit is left stranded.
       def self.enable(max_active : Int32, timeout : Time::Span = 5.seconds) : Nil
         @@lock.synchronize do
           @@timeout = timeout
           @@semaphore = max_active > 0 ? Altair::Concurrency::Semaphore.new(max_active) : nil
           @@enabled = max_active > 0
-          # Re-register when the handler table was wiped under us (specs
-          # call `Record.clear_handlers!`) — an armed gate without its
-          # hook would silently admit everything.
-          register if @@enabled && (!@@registered || !Altair::Record.checkout_hooks?)
         end
+        if @@enabled
+          register
+        else
+          unregister
+        end
+        nil
+      end
+
+      # Disarms the gate and removes its checkout hook when present, leaving
+      # the armed state and the hook table consistent.
+      def self.reset! : Nil
+        @@lock.synchronize do
+          @@enabled = false
+          @@semaphore = nil
+        end
+        unregister
       end
 
       private def self.register : Nil
-        Altair::Record.on_checkout do |run|
+        Altair::Record.on_checkout(id: HOOK_ID) do |run|
           if semaphore = @@semaphore
             semaphore.with_permit(@@timeout) { run.call }
           else
             run.call
           end
         end
-        @@registered = true
+      end
+
+      private def self.unregister : Nil
+        return unless Altair::Record.hook_registered?(:checkout, id: HOOK_ID)
+        Altair::Record.remove_hook(:checkout, id: HOOK_ID)
       end
     end
   end
