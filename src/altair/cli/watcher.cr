@@ -97,8 +97,9 @@ module Altair
               -w, --watch          enable hot reload watcher (default in development)
                   --no-watch       disable hot reload watcher
                   --delay DURATION debounce delay for hot reload (default: 200ms)
+                  --poll DURATION  file polling interval (default: 150ms)
                   --entry PATH     application entrypoint file to compile
-              -h, --help           print this help
+                  --help           print this help
             TXT
         end
       end

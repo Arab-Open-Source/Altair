@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Complete CLI help** — `altair help_for` now has a specific page with
+  usage and options for `server`, `routes`, `db:create`, `db:migrate`,
+  `db:rollback`, `db:seed`, `db:drop`, `assets:precompile` and every
+  `jobs:*` command. `altair <command> --help` prints the same page as
+  `altair help <command>` both from the standalone binary and from generated
+  project launchers, `db:drop --force` is wired through the generated
+  wrapper, and the main help output stays in sync with `docs/cli.md`.
 - **Jobs operations CLI** — `bin/altair jobs:list` (filters for status,
   queue, job class and limit), `jobs:show <id>` (payload JSON and last
   error), `jobs:retry <id>` / `--all-failed` / `--job-class` (resets

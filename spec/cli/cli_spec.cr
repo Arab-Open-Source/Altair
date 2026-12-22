@@ -19,10 +19,11 @@ end
 module Altair::CLI
   describe ".project_command?" do
     it "recognizes app-context commands" do
-      %w[server routes db:migrate db:rollback db:seed assets:precompile jobs:work jobs:stats
-        jobs:list jobs:show jobs:retry jobs:discard jobs:clear].each do |command|
+      Altair::CLI::PROJECT_COMMANDS.each do |command|
         Altair::CLI.project_command?(command).should be_true
       end
+      Altair::CLI::PROJECT_COMMANDS.should contain("db:create")
+      Altair::CLI::PROJECT_COMMANDS.should contain("db:drop")
     end
 
     it "rejects non-app commands" do
@@ -100,14 +101,76 @@ module Altair::CLI
       help.should contain("--watch")
       help.should contain("--no-watch")
       help.should contain("--delay")
+      help.should contain("--poll")
     end
 
-    it "returns help for each jobs operations command" do
-      %w[jobs:list jobs:show jobs:retry jobs:discard jobs:clear].each do |command|
+    it "returns a specific page for every project command" do
+      fallback = Altair::CLI.help
+      Altair::CLI::PROJECT_COMMANDS.each do |command|
         help = Altair::CLI.help_for(command)
-        help.should contain(command)
         help.should contain("Usage: altair #{command}")
+        help.should_not eq(fallback)
       end
+    end
+
+    it "documents every project command flag" do
+      Altair::CLI.help_for("db:drop").should contain("--force")
+      Altair::CLI.help_for("jobs:list").should contain("--status")
+      Altair::CLI.help_for("jobs:list").should contain("--limit")
+      Altair::CLI.help_for("jobs:list").should contain("--queue")
+      Altair::CLI.help_for("jobs:list").should contain("--job-class")
+      Altair::CLI.help_for("jobs:show").should contain("<id>")
+      Altair::CLI.help_for("jobs:retry").should contain("--all-failed")
+      Altair::CLI.help_for("jobs:retry").should contain("--job-class")
+      Altair::CLI.help_for("jobs:retry").should contain("--force")
+      Altair::CLI.help_for("jobs:discard").should contain("--force")
+      Altair::CLI.help_for("jobs:clear").should contain("--done")
+      Altair::CLI.help_for("jobs:clear").should contain("--discarded")
+      Altair::CLI.help_for("jobs:clear").should contain("--all")
+      Altair::CLI.help_for("jobs:clear").should contain("--older-than")
+      Altair::CLI.help_for("jobs:clear").should contain("--force")
+    end
+
+    it "lists every project command in the main help output" do
+      help = Altair::CLI.help
+      Altair::CLI::PROJECT_COMMANDS.each do |command|
+        help.should contain("altair #{command}")
+      end
+      help.should contain("altair help <command>")
+      help.should contain("altair <command> --help")
+    end
+  end
+
+  describe "help consistency" do
+    it "prints the same page for help <command> and <command> --help" do
+      Altair::CLI::PROJECT_COMMANDS.each do |command|
+        via_help = IO::Memory.new
+        Altair::CLI.run(["help", command], io: via_help).should eq(0)
+        via_flag = IO::Memory.new
+        Altair::CLI.run([command, "--help"], io: via_flag).should eq(0)
+
+        via_help.to_s.should contain("Usage: altair #{command}")
+        via_flag.to_s.should eq(via_help.to_s)
+      end
+    end
+
+    it "documents non-project commands with --help too" do
+      %w[new docs examples install update version].each do |command|
+        io = IO::Memory.new
+        Altair::CLI.run([command, "--help"], io: io).should eq(0)
+        io.to_s.should contain("Usage: altair #{command}")
+      end
+    end
+
+    it "keeps the main help and docs/cli.md in sync" do
+      docs_path = (Path[__DIR__] / ".." / ".." / "docs" / "cli.md").expand
+      docs = File.read(docs_path)
+      Altair::CLI::PROJECT_COMMANDS.each do |command|
+        Altair::CLI.help.should contain("altair #{command}")
+        docs.should contain("`altair #{command}")
+      end
+      docs.should contain("altair help <command>")
+      docs.should contain("altair <command> --help")
     end
   end
 end

@@ -77,7 +77,7 @@ matches its source. The install is deliberately cautious:
 | `altair install [--dir DIR] [--force]` | Install the binary onto `PATH`. |
 | `altair update [--check] [--force]` | Update to the latest release. |
 | `altair version` | Print `Altair <version>`. |
-| `altair help` | Print usage. |
+| `altair help [command]` | Print usage or the help page for a command; `altair <command> --help` prints the same page. |
 
 Column specs take a type after a colon and default to `string`:
 `title:string body:text price:float published:boolean`.
@@ -87,25 +87,26 @@ Column specs take a type after a colon and default to `string`:
 App-context commands run against the project's application. From anywhere
 inside the project directory you can call them directly — the CLI finds the
 nearest project and forwards the command to its launcher, so you never need
-to type `bin/`:
+to type `bin/`. Run `altair help <command>` or `altair <command> --help` for
+each command's usage and options.
 
 | Command | Purpose |
 |---------|---------|
-| `altair server` | Run the app. |
+| `altair server [options]` | Run the app (`--port`, `--bind`, `--env`, `--watch`/`--no-watch`, `--delay`, `--poll`, `--entry`). |
 | `altair routes` | Print the compiled route table. |
-| `altair db:migrate` | Run pending migrations. |
-| `altair db:rollback` | Undo the latest migration. |
-| `altair db:create` | Create every environment database from `config/database.yml`. |
-| `altair db:drop` | Drop those databases (refuses in production without `--force`). |
+| `altair db:migrate` | Apply pending migrations from `db/migrations` and regenerate `db/schema.cr`. |
+| `altair db:rollback` | Undo the latest migration and regenerate `db/schema.cr`. |
+| `altair db:create` | Create every environment database from `config/database.yml` (idempotent; PostgreSQL targets go through the maintenance database). |
+| `altair db:drop [--force]` | Drop those databases; refuses in production without `--force`. |
 | `altair db:seed` | Run the blocks registered in `db/seeds.cr`. |
 | `altair assets:precompile` | Fingerprint `assets/` into `public/assets/` and write the manifest. |
 | `altair jobs:work` | Run the background-jobs worker until interrupted; due recurring schedules are enqueued on the same loop. |
 | `altair jobs:stats` | Print background-job status counts (`pending`/`running`/`done`/`failed`/`discarded`). |
-| `altair jobs:list` | List background jobs newest first with aligned columns; filters: `--status`, `--queue`, `--job-class`, `--limit`. |
+| `altair jobs:list [--status S] [--limit N] [--queue Q] [--job-class C]` | List background jobs newest first with aligned columns (default limit 20). |
 | `altair jobs:show <id>` | Print one job's payload JSON, timestamps and last error. |
-| `altair jobs:retry <id>` | Re-queue a failed job (or `--all-failed` / `--job-class NAME`), resetting attempts and clearing `last_error`. |
-| `altair jobs:discard <id>` | Dead-letter a failed job as `discarded` so it is never claimed again. |
-| `altair jobs:clear` | Delete old rows with `--done` / `--discarded` / `--all` and `--older-than 7d`; failed rows require `--all` and pending/running rows are never touched. |
+| `altair jobs:retry <id> \| --all-failed [--job-class C] [--force]` | Re-queue failed jobs as pending, resetting attempts and clearing `last_error`; bulk retries prompt in production unless `--force`. |
+| `altair jobs:discard <id> [--force]` | Dead-letter a failed job as `discarded` so it is never claimed again; prompts in production unless `--force`. |
+| `altair jobs:clear --done \| --discarded \| --all [--older-than D] [--force]` | Delete old rows by `updated_at`; failed rows require `--all`, pending/running rows are never touched, and production clears prompt unless `--force`. |
 
 `altair g scaffold ...` and the other generators write into the current
 project the same way. The project launcher itself (`bin/altair`, or
