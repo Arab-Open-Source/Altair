@@ -12,12 +12,25 @@ require "process"
 
 module Altair
   module CLI
+    # The app-context commands a project launcher exposes.
+    PROJECT_COMMANDS = %w[server routes db:create db:migrate db:rollback db:seed db:drop assets:precompile jobs:work jobs:stats jobs:list jobs:show jobs:retry jobs:discard jobs:clear]
+
+    # Every command known to the standalone CLI.
+    KNOWN_COMMANDS = %w[new generate g docs examples install update version help] + PROJECT_COMMANDS
+
     # Dispatches the given arguments to a command. Returns a process exit
     # code. Recognizes `new`, `generate`/`g`, `install`, `update`,
     # `version` and `help`. App-context commands (`server`, `routes`,
     # `db:*`, `assets:precompile`, `jobs:*`) are forwarded to the
-    # surrounding project launcher when present.
-    def self.run(args : Array(String)) : Int32
+    # surrounding project launcher when present. `altair <command> --help`
+    # prints the same page as `altair help <command>` for every known
+    # command.
+    def self.run(args : Array(String), *, io : IO = STDOUT) : Int32
+      if page = help_flag_for(args)
+        io.puts page
+        return 0
+      end
+
       case args[0]?
       when "new"
         Generators::New.run(args[1..])
@@ -32,13 +45,13 @@ module Altair
       when "examples"
         Examples.run(args[1..])
       when "version", "-v", "--version"
-        puts "Altair #{Altair::VERSION}"
+        io.puts "Altair #{Altair::VERSION}"
         0
       when "help", "--help", "-h", nil
         if args[1]?
-          puts help_for(args[1])
+          io.puts help_for(args[1])
         else
-          puts help
+          io.puts help
         end
         0
       else
@@ -49,23 +62,35 @@ module Altair
             abort "#{args[0]?} must be run inside an Altair project (no bin/altair.cr found walking up from #{Dir.current}) — did you run `altair new`?"
           end
         end
-        message = String.build do |io|
-          io << "Unknown command: #{args[0]? || "(none)"}"
-          suggestions = did_you_mean(args[0]? || "")
-          unless suggestions.empty?
-            io << "\n\nDid you mean one of these?\n"
-            suggestions.each { |suggestion| io << "  #{suggestion}\n" }
-          end
-          io << "\n#{help}"
+        abort unknown_command_message(args[0]?)
+      end
+    end
+
+    # The help page requested by `<command> --help`, or nil for other
+    # invocations.
+    private def self.help_flag_for(args : Array(String)) : String?
+      return unless args.size > 1 && args[1] == "--help"
+      return unless KNOWN_COMMANDS.includes?(args[0])
+      help_for(args[0])
+    end
+
+    # The unknown-command error with did-you-mean suggestions and the main
+    # usage text.
+    private def self.unknown_command_message(input : String?) : String
+      String.build do |buf|
+        buf << "Unknown command: #{input || "(none)"}"
+        suggestions = did_you_mean(input || "")
+        unless suggestions.empty?
+          buf << "\n\nDid you mean one of these?\n"
+          suggestions.each { |suggestion| buf << "  #{suggestion}\n" }
         end
-        abort message
+        buf << "\n#{help}"
       end
     end
 
     # Returns up to three close matches for `input` among known commands.
     def self.did_you_mean(input : String) : Array(String)
-      known = %w[new generate g docs examples install update version help server routes db:migrate db:rollback db:create db:drop db:seed assets:precompile jobs:work jobs:stats jobs:list jobs:show jobs:retry jobs:discard jobs:clear]
-      scored = known.map { |command| {command, levenshtein(input, command)} }
+      scored = KNOWN_COMMANDS.map { |command| {command, levenshtein(input, command)} }
         .select { |_, dist| dist <= 3 && dist > 0 }
         .sort_by! { |_, dist| dist }
         .first(3)
@@ -93,7 +118,7 @@ module Altair
     # True when `command` is an app-context command that must run against a
     # project's compiled source rather than the global binary.
     def self.project_command?(command : String?) : Bool
-      %w[server routes db:migrate db:rollback db:create db:drop db:seed assets:precompile jobs:work jobs:stats jobs:list jobs:show jobs:retry jobs:discard jobs:clear].includes?(command)
+      PROJECT_COMMANDS.includes?(command)
     end
 
     # The directory of the Altair project surrounding the current working
@@ -153,26 +178,39 @@ module Altair
           altair update [--check] [--force]         update to the latest release
           altair version                            print the framework version
           altair help [command]                     print this help or help for a command
-          altair db:seed                            run db/seeds.cr (inside a project)
+
+        Project commands (inside a generated project, forwarded from any subdirectory):
+          altair server [options]                   run the app (see: altair help server)
+          altair routes                             print the compiled route table
+          altair db:create                          create databases from config/database.yml
+          altair db:migrate                         apply pending migrations
+          altair db:rollback                        undo the latest migration
+          altair db:seed                            run blocks in db/seeds.cr
+          altair db:drop [--force]                  drop configured databases
           altair assets:precompile                  fingerprint assets/ into public/assets
           altair jobs:work                          run the background-jobs worker
           altair jobs:stats                         print background-job status counts
-          altair jobs:list [--status S] [--limit N] list background jobs
+          altair jobs:list [--status S] [--limit N] [--queue Q] [--job-class C]
+                                                    list background jobs
           altair jobs:show <id>                     show a job's payload and last error
           altair jobs:retry <id> | --all-failed     re-queue failed background jobs
-          altair jobs:discard <id>                  dead-letter a failed job
-          altair jobs:clear --done|--discarded|--all [--older-than 7d]
+          altair jobs:discard <id> [--force]        dead-letter a failed job
+          altair jobs:clear --done|--discarded|--all [--older-than 7d] [--force]
                                                     delete old job rows
 
-        Inside a generated project, `server`, `routes`, `db:migrate`,
-        `db:rollback`, `db:create`, `db:drop`, `db:seed`, `assets:precompile`,
-        `jobs:work`, `jobs:stats`, `jobs:list`, `jobs:show`, `jobs:retry`,
-        `jobs:discard` and `jobs:clear` run against that project's application.
+        Run `altair help <command>` or `altair <command> --help` for usage and
+        options. Inside a generated project, these commands run against that
+        project's application (the standalone binary forwards to the nearest
+        project).
         TXT
     end
 
     # Per-command help. Falls back to the general help when unknown.
     def self.help_for(command : String) : String
+      general_help_for(command) || project_help_for(command) || jobs_help_for(command) || help
+    end
+
+    private def self.general_help_for(command : String) : String?
       case command
       when "new"
         <<-TXT
@@ -208,6 +246,80 @@ module Altair
             Lists or prints the curated starter examples. --copy copies
             their sources into examples/altair/ of the current project.
           TXT
+      when "generate", "g"
+        Generators.generator_help
+      when "install"
+        "Usage: altair install [--dir DIR] [--force]\n  Copies the built binary onto your PATH.\n"
+      when "update"
+        "Usage: altair update [--check] [--force]\n  Checks GitHub for the latest release and verifies the download.\n"
+      when "version"
+        "Usage: altair version\n  Prints the framework version.\n"
+      end
+    end
+
+    private def self.project_help_for(command : String) : String?
+      case command
+      when "server"
+        Watcher::Options.help
+      when "routes"
+        <<-TXT
+          Usage: altair routes
+
+            Prints the compiled route table in registration order: HTTP method,
+            path pattern and named helper when present. Requires no database
+            connection.
+          TXT
+      when "db:create"
+        <<-TXT
+          Usage: altair db:create
+
+            Creates every environment database declared in config/database.yml.
+            PostgreSQL targets are created through the maintenance database;
+            SQLite paths are created as files. Existing databases are skipped
+            and DATABASE_URL overrides the file when set.
+          TXT
+      when "db:migrate"
+        <<-TXT
+          Usage: altair db:migrate
+
+            Applies pending migrations from db/migrations and regenerates
+            db/schema.cr. Prints the applied count or "Already up to date."
+          TXT
+      when "db:rollback"
+        <<-TXT
+          Usage: altair db:rollback
+
+            Rolls back the most recently applied migration and regenerates
+            db/schema.cr. Prints "Nothing to roll back." when none are applied.
+          TXT
+      when "db:seed"
+        <<-TXT
+          Usage: altair db:seed
+
+            Runs every block registered in db/seeds.cr in registration order.
+            Blocks re-run on every invocation; guard with `unless Model.exists?`
+            to keep seeds idempotent.
+          TXT
+      when "db:drop"
+        <<-TXT
+          Usage: altair db:drop [--force]
+
+            Drops every environment database declared in config/database.yml.
+            Refuses in production unless --force is passed.
+          TXT
+      when "assets:precompile"
+        <<-TXT
+          Usage: altair assets:precompile
+
+            Fingerprints files from assets/ into public/assets/ and writes the
+            manifest used by the view helpers. Prints each compiled logical path
+            and URL, or a message when assets/ has no files.
+          TXT
+      end
+    end
+
+    private def self.jobs_help_for(command : String) : String?
+      case command
       when "jobs:list"
         <<-TXT
           Usage: altair jobs:list [--status STATUS] [--limit N] [--queue QUEUE] [--job-class CLASS]
@@ -248,19 +360,21 @@ module Altair
             prompts for confirmation unless --force is passed.
           TXT
       when "jobs:work"
-        "Usage: altair jobs:work\n  Runs the background-jobs worker until interrupted.\n"
+        <<-TXT
+          Usage: altair jobs:work
+
+            Runs the background-jobs worker until interrupted, enqueuing due
+            recurring schedules on the same loop. Uses the project's configured
+            database and job queues.
+          TXT
       when "jobs:stats"
-        "Usage: altair jobs:stats\n  Prints background-job status counts.\n"
-      when "server"
-        Watcher::Options.help
-      when "generate", "g"
-        Generators.generator_help
-      when "install"
-        "Usage: altair install [--dir DIR] [--force]\n  Copies the built binary onto your PATH.\n"
-      when "update"
-        "Usage: altair update [--check] [--force]\n  Checks GitHub for the latest release and verifies the download.\n"
-      else
-        help
+        <<-TXT
+          Usage: altair jobs:stats
+
+            Prints background-job status counts (pending, running, done, failed
+            and discarded), plus per-schedule counts when recurring schedules
+            exist.
+          TXT
       end
     end
   end

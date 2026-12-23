@@ -22,14 +22,20 @@ From inside a generated project, or through the standalone binary (which
 forwards to the nearest project):
 
 ```bash
-bin/altair server | routes
-bin/altair db:create | db:migrate | db:rollback | db:seed | db:drop
+bin/altair server [options] | routes
+bin/altair db:create | db:migrate | db:rollback | db:seed | db:drop [--force]
 bin/altair assets:precompile
 bin/altair jobs:work | jobs:stats
-bin/altair jobs:list | jobs:show | jobs:retry | jobs:discard | jobs:clear
+bin/altair jobs:list [--status S] [--limit N] [--queue Q] [--job-class C]
+bin/altair jobs:show <id>
+bin/altair jobs:retry <id> | --all-failed [--job-class C] [--force]
+bin/altair jobs:discard <id> [--force]
+bin/altair jobs:clear --done | --discarded | --all [--older-than D] [--force]
 ```
 
-`db:migrate` is never automatic.
+`db:migrate` is never automatic. Run `altair help <command>` or
+`altair <command> --help` for usage and options (`server` accepts `--port`,
+`--bind`, `--env`, `--watch`/`--no-watch`, `--delay`, `--poll` and `--entry`).
 
 ## Offline guides and examples
 

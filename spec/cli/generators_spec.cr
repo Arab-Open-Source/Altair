@@ -344,6 +344,8 @@ module Altair::CLI
         File.read("blog/db/seeds.cr").should contain "Altair::CLI::Project.seeds"
         File.read("blog/bin/altair.cr").should contain "require \"../db/seeds\""
         File.read("blog/bin/altair.cr").should contain "when \"db:seed\""
+        File.read("blog/bin/altair.cr").should contain "Altair::CLI.help_for(ARGV[0])"
+        File.read("blog/bin/altair.cr").should contain "drop_databases(force:"
         File.exists?("blog/public/css/app.css").should be_true
       end
     end
