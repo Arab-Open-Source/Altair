@@ -6,8 +6,9 @@ require "./model_fixtures_spec"
 
 private def queries(&block : -> Nil) : Int32
   count = 0
-  Altair::Record.on_query { |_sql, _duration| count += 1 }
-  block.call
+  Altair::Record.with_hooks(query: ->(_sql : String, _duration : Time::Span) { count += 1 }) do
+    block.call
+  end
   count
 end
 

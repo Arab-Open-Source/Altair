@@ -10,26 +10,50 @@ require "../src/altair"
 
 Altair.env = Altair::Env::Test
 
-# Global-state isolation between spec files. Files execute alphabetically,
-# and the framework's instrumentation hooks (`Record.on_query`,
-# `on_checkout`, `on_query_event`) are process-global registries — a
-# registration without cleanup kept firing in every later file. Snapshot
-# the registries before each example and restore them after, so
-# registrations stay scoped to the example that made them. Files that need
-# hooks across several examples register inside `before_each` instead.
-private module SpecHandlerState
-  class_property snapshot : Tuple(Array(Proc(String, Time::Span, Nil)), Array(Proc(Altair::Record::QueryEvent, Nil)), Array(Proc(Proc(Nil), Nil)))?
+# Global-state isolation between examples. Framework registries are
+# process-global — instrumentation hooks, the admission gate, the N+1
+# detector and `Jobs::Queue.test_mode` — so the suite clears them before
+# every example and re-arms environment-owned hooks from the current app
+# configuration through the same path `RequestHandler` uses. This keeps
+# examples independent of file order. Suites that deliberately build
+# cross-example state opt out explicitly with:
+#
+# ```
+# around_each do |example|
+#   SpecState.without_reset { example.run }
+# end
+# ```
+module SpecState
+  class_property? skip_reset : Bool = false
+
+  # Runs `block` without the central reset; used by the `around_each`
+  # opt-out above.
+  def self.without_reset(&block : -> U) : U forall U
+    previous = skip_reset?
+    self.skip_reset = true
+    begin
+      block.call
+    ensure
+      self.skip_reset = previous
+    end
+  end
+
+  # Clears the global registries and re-arms environment-owned state unless
+  # the current example opted out.
+  def self.reset! : Nil
+    return if skip_reset?
+    Altair::Record.clear_handlers!
+    Altair::Jobs::Queue.test_mode = false
+    Altair::Jobs::Queue.clear_enqueued!
+    if app = Altair.application_instance
+      Altair::Core::RequestHandler.arm_record_hooks(app)
+    end
+    nil
+  end
 end
 
 Spec.before_each do
-  SpecHandlerState.snapshot = Altair::Record.handlers_snapshot
-end
-
-Spec.after_each do
-  if snapshot = SpecHandlerState.snapshot
-    Altair::Record.restore_handlers(snapshot)
-    SpecHandlerState.snapshot = nil
-  end
+  SpecState.reset!
 end
 
 class SpecApp < Altair::Application

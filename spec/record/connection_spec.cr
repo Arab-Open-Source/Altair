@@ -156,14 +156,14 @@ describe Altair::Record::Connection do
     end
   end
 
-  it "notifies on_query handlers with the sql and duration" do
+  it "notifies query hooks with the sql and duration" do
     conn = spec_connection
     seen = [] of String
     begin
-      handler = ->(sql : String, _duration : Time::Span) { seen << sql }
-      Altair::Record.on_query(&handler)
-      conn.exec("INSERT INTO widgets (name) VALUES (?)", "beta")
-      conn.exec("SELECT COUNT(*) FROM widgets")
+      Altair::Record.with_hooks(query: ->(sql : String, _duration : Time::Span) { seen << sql }) do
+        conn.exec("INSERT INTO widgets (name) VALUES (?)", "beta")
+        conn.exec("SELECT COUNT(*) FROM widgets")
+      end
       seen.size.should eq(2)
       seen[0].should contain("INSERT INTO widgets")
     ensure
@@ -292,13 +292,13 @@ describe Altair::Record::Connection do
   it "runs checkout hooks around a connection acquisition, preserving its value" do
     conn = spec_connection
     around = 0
-    handler = ->(run : Proc(Nil)) {
+    Altair::Record.with_hooks(checkout: ->(run : Proc(Nil)) {
       around += 1
       run.call
-    }
-    Altair::Record.on_checkout(&handler)
-    count = conn.query_one("SELECT COUNT(*) FROM widgets") { |rs| rs.read(Int64) }
-    count.should eq(0)
+    }) do
+      count = conn.query_one("SELECT COUNT(*) FROM widgets") { |rs| rs.read(Int64) }
+      count.should eq(0)
+    end
     around.should eq(1)
     conn.close
   end
@@ -306,12 +306,10 @@ describe Altair::Record::Connection do
   it "wraps a transaction once as a single acquisition, not once per statement" do
     conn = spec_connection
     around = 0
-    handler = ->(run : Proc(Nil)) {
+    Altair::Record.with_hooks(checkout: ->(run : Proc(Nil)) {
       around += 1
       run.call
-    }
-    Altair::Record.on_checkout(&handler)
-    begin
+    }) do
       conn.transaction do
         conn.exec("INSERT INTO widgets (name) VALUES (?)", "one")
         conn.exec("INSERT INTO widgets (name) VALUES (?)", "two")
@@ -325,12 +323,10 @@ describe Altair::Record::Connection do
   it "does not re-wrap statements inside an active transaction" do
     conn = spec_connection
     around = 0
-    handler = ->(run : Proc(Nil)) {
+    Altair::Record.with_hooks(checkout: ->(run : Proc(Nil)) {
       around += 1
       run.call
-    }
-    Altair::Record.on_checkout(&handler)
-    begin
+    }) do
       conn.transaction do
         conn.exec("INSERT INTO widgets (name) VALUES (?)", "one")
         count = conn.query_one("SELECT COUNT(*) FROM widgets") { |rs| rs.read(Int64) }
@@ -342,11 +338,10 @@ describe Altair::Record::Connection do
     around.should eq(1)
   end
 
-  it "reports granular timing through on_query_event with operation and adapter" do
+  it "reports granular timing through query events with operation and adapter" do
     conn = spec_connection
     events = [] of Altair::Record::QueryEvent
-    Altair::Record.on_query_event { |e| events << e }
-    begin
+    Altair::Record.with_hooks(query_event: ->(e : Altair::Record::QueryEvent) { events << e }) do
       conn.exec("INSERT INTO widgets (name) VALUES (?)", "evt")
       conn.query_one("SELECT name FROM widgets WHERE name = ?", "evt") { |rs| rs.read(String) }
     ensure
@@ -366,8 +361,7 @@ describe Altair::Record::Connection do
   it "records zero checkout wait for statements inside a transaction" do
     conn = spec_connection
     events = [] of Altair::Record::QueryEvent
-    Altair::Record.on_query_event { |e| events << e }
-    begin
+    Altair::Record.with_hooks(query_event: ->(e : Altair::Record::QueryEvent) { events << e }) do
       conn.transaction do
         conn.exec("INSERT INTO widgets (name) VALUES (?)", "txn")
         conn.query_one("SELECT COUNT(*) FROM widgets") { |rs| rs.read(Int64) }
@@ -382,8 +376,7 @@ describe Altair::Record::Connection do
   it "keeps transaction decode time out of sql time" do
     conn = spec_connection
     events = [] of Altair::Record::QueryEvent
-    Altair::Record.on_query_event { |e| events << e }
-    begin
+    Altair::Record.with_hooks(query_event: ->(e : Altair::Record::QueryEvent) { events << e }) do
       conn.transaction do
         conn.query_one("SELECT COUNT(*) FROM widgets") do |rs|
           sleep 25.milliseconds
@@ -397,11 +390,10 @@ describe Altair::Record::Connection do
     events[0].decode_time.should be > events[0].sql_time
   end
 
-  it "notifies on_query_event when a statement fails, without a leak" do
+  it "notifies query-event hooks when a statement fails, without a leak" do
     conn = spec_connection
     events = [] of Altair::Record::QueryEvent
-    Altair::Record.on_query_event { |e| events << e }
-    begin
+    Altair::Record.with_hooks(query_event: ->(e : Altair::Record::QueryEvent) { events << e }) do
       expect_raises(Exception) do
         # Inserting NULL into a NOT NULL column violates the constraint.
         conn.exec("INSERT INTO widgets (name) VALUES (?)", nil)
@@ -430,8 +422,7 @@ describe Altair::Record::Connection do
     conn.exec("DELETE FROM widgets")
     3.times { |i| conn.exec("INSERT INTO widgets (name) VALUES (?)", "row#{i}") }
     events = [] of Altair::Record::QueryEvent
-    Altair::Record.on_query_event { |e| events << e }
-    begin
+    Altair::Record.with_hooks(query_event: ->(e : Altair::Record::QueryEvent) { events << e }) do
       conn.query("SELECT name FROM widgets") { |rs| rs.each { rs.read(String) } }
     ensure
       conn.close

@@ -88,6 +88,27 @@ module Altair
       end
     end
 
+    private alias QueryHook = Proc(String, Time::Span, Nil)
+    private alias QueryEventHook = Proc(QueryEvent, Nil)
+    private alias CheckoutHook = Proc(Proc(Nil), Nil)
+
+    private struct HookEntry(T)
+      getter id : Symbol?
+      getter handler : T
+
+      def initialize(@id : Symbol?, @handler : T)
+      end
+    end
+
+    private struct HookSnapshot
+      getter query : Array(HookEntry(QueryHook))
+      getter query_event : Array(HookEntry(QueryEventHook))
+      getter checkout : Array(HookEntry(CheckoutHook))
+
+      def initialize(@query, @query_event, @checkout)
+      end
+    end
+
     # Registers a hook called after every executed query with the SQL and
     # its duration:
     #
@@ -96,8 +117,12 @@ module Altair
     #   Log.info { "#{sql} took #{duration}" }
     # end
     # ```
-    def self.on_query(&handler : Proc(String, Time::Span, Nil)) : Nil
-      @@query_handlers << handler
+    #
+    # Passing `id:` gives the registration a name: registering another hook
+    # with the same id replaces it in place, and `.remove_hook` can remove
+    # it without disturbing unrelated hooks.
+    def self.on_query(id : Symbol? = nil, &handler : Proc(String, Time::Span, Nil)) : Nil
+      @@hooks_lock.synchronize { register_entry(@@query_handlers, id, handler) }
     end
 
     # Whether any query handler is registered. The connection skips the
@@ -108,7 +133,7 @@ module Altair
 
     # Notifies the instrumentation hooks. Called by the connection.
     def self.notify_query(sql : String, duration : Time::Span) : Nil
-      @@query_handlers.each &.call(sql, duration)
+      @@query_handlers.each(&.handler.call(sql, duration))
     end
 
     # Registers a hook called after every executed statement with a granular
@@ -129,8 +154,9 @@ module Altair
     # This API is independent of the legacy `on_query`, which keeps reporting
     # a single total duration. Registering either arms the per-statement
     # timing; a bare application with neither hook pays no clock reads.
-    def self.on_query_event(&handler : Proc(QueryEvent, Nil)) : Nil
-      @@query_event_handlers << handler
+    # Passing `id:` names the registration, as with `on_query`.
+    def self.on_query_event(id : Symbol? = nil, &handler : Proc(QueryEvent, Nil)) : Nil
+      @@hooks_lock.synchronize { register_entry(@@query_event_handlers, id, handler) }
     end
 
     # Whether any granular event handler is registered.
@@ -149,9 +175,11 @@ module Altair
       success : Bool,
       target : QueryEvent::Target = QueryEvent::Target::Primary,
     ) : Nil
-      @@query_event_handlers.each &.call(
-        QueryEvent.new(sql, adapter, operation, checkout_wait, sql_time, decode_time, success, target)
-      )
+      @@query_event_handlers.each do |entry|
+        entry.handler.call(
+          QueryEvent.new(sql, adapter, operation, checkout_wait, sql_time, decode_time, success, target)
+        )
+      end
     end
 
     # Registers a hook run around every connection acquisition. The hook
@@ -166,9 +194,10 @@ module Altair
     # ```
     #
     # Hooks run inside out in registration order. The connection skips the
-    # seam entirely when no hook is registered.
-    def self.on_checkout(&handler : Proc(Proc(Nil), Nil)) : Nil
-      @@checkout_handlers << handler
+    # seam entirely when no hook is registered. Passing `id:` names the
+    # registration, as with `on_query`.
+    def self.on_checkout(id : Symbol? = nil, &handler : Proc(Proc(Nil), Nil)) : Nil
+      @@hooks_lock.synchronize { register_entry(@@checkout_handlers, id, handler) }
     end
 
     # Applies an include spec to already-loaded records: a Symbol loads
@@ -204,43 +233,147 @@ module Altair
       else
         value = uninitialized U
         inner = -> { value = block.call; nil }
-        @@checkout_handlers.reverse_each do |handler|
+        @@checkout_handlers.reverse_each do |entry|
           prev = inner
-          inner = -> { handler.call(prev); nil }
+          inner = -> { entry.handler.call(prev); nil }
         end
         inner.call
         value
       end
     end
 
-    @@query_handlers = [] of Proc(String, Time::Span, Nil)
-    @@query_event_handlers = [] of Proc(QueryEvent, Nil)
-    @@checkout_handlers = [] of Proc(Proc(Nil), Nil)
+    # Runs `block` with the given hooks temporarily registered, then restores
+    # the previous hook tables — including when the block raises. Omitted
+    # hooks leave their registry untouched; hooks registered inside the block
+    # are discarded on return. The block's value is returned.
+    #
+    # ```
+    # count = 0
+    # Altair::Record.with_hooks(query: ->(sql : String, elapsed : Time::Span) { count += 1 }) do
+    #   Post.all.to_a
+    # end
+    # ```
+    def self.with_hooks(
+      *,
+      checkout : Proc(Proc(Nil), Nil)? = nil,
+      query : Proc(String, Time::Span, Nil)? = nil,
+      query_event : Proc(QueryEvent, Nil)? = nil,
+      &block : -> U
+    ) : U forall U
+      snapshot = capture_hooks
+      begin
+        if handler = checkout
+          on_checkout(&handler)
+        end
+        if handler = query
+          on_query(&handler)
+        end
+        if handler = query_event
+          on_query_event(&handler)
+        end
+        block.call
+      ensure
+        restore_hooks(snapshot)
+      end
+    end
+
+    # Removes the hook registered under `id` from `kind` (`:query`,
+    # `:query_event` or `:checkout`). Raises `ArgumentError` when the kind is
+    # unknown or no matching registration exists.
+    def self.remove_hook(kind : Symbol, *, id : Symbol) : Nil
+      @@hooks_lock.synchronize do
+        case kind
+        when :query
+          remove_entry(@@query_handlers, kind, id)
+        when :query_event
+          remove_entry(@@query_event_handlers, kind, id)
+        when :checkout
+          remove_entry(@@checkout_handlers, kind, id)
+        else
+          raise ArgumentError.new("Unknown hook kind #{kind.inspect} (expected :query, :query_event or :checkout)")
+        end
+      end
+    end
+
+    # Whether a hook with `id` is currently registered for `kind`.
+    def self.hook_registered?(kind : Symbol, *, id : Symbol) : Bool
+      @@hooks_lock.synchronize do
+        case kind
+        when :query       then @@query_handlers.any? { |entry| entry.id == id }
+        when :query_event then @@query_event_handlers.any? { |entry| entry.id == id }
+        when :checkout    then @@checkout_handlers.any? { |entry| entry.id == id }
+        else                   raise ArgumentError.new("Unknown hook kind #{kind.inspect} (expected :query, :query_event or :checkout)")
+        end
+      end
+    end
+
+    # Number of hooks currently registered for `kind` (`:query`,
+    # `:query_event` or `:checkout`). Raises `ArgumentError` for an unknown
+    # kind.
+    def self.hook_count(kind : Symbol) : Int32
+      @@hooks_lock.synchronize do
+        case kind
+        when :query       then @@query_handlers.size
+        when :query_event then @@query_event_handlers.size
+        when :checkout    then @@checkout_handlers.size
+        else                   raise ArgumentError.new("Unknown hook kind #{kind.inspect} (expected :query, :query_event or :checkout)")
+        end
+      end
+    end
+
+    @@query_handlers = [] of HookEntry(QueryHook)
+    @@query_event_handlers = [] of HookEntry(QueryEventHook)
+    @@checkout_handlers = [] of HookEntry(CheckoutHook)
+    @@hooks_lock = Mutex.new
     @@connection : Connection? = nil
     @@connection_lock = Mutex.new
 
-    # Clears all instrumentation and checkout handlers. Used by specs to
-    # prevent cross-example leakage.
+    private def self.register_entry(handlers : Array(HookEntry(T)), id : Symbol?, handler : T) : Nil forall T
+      if id
+        if index = handlers.index { |entry| entry.id == id }
+          handlers[index] = HookEntry.new(id, handler)
+          return
+        end
+      end
+      handlers << HookEntry.new(id, handler)
+      nil
+    end
+
+    private def self.remove_entry(handlers : Array(HookEntry(T)), kind : Symbol, id : Symbol) : Nil forall T
+      if index = handlers.index { |entry| entry.id == id }
+        handlers.delete_at(index)
+        nil
+      else
+        raise ArgumentError.new("No #{kind} hook is registered with id #{id.inspect}")
+      end
+    end
+
+    private def self.capture_hooks : HookSnapshot
+      @@hooks_lock.synchronize do
+        HookSnapshot.new(@@query_handlers.dup, @@query_event_handlers.dup, @@checkout_handlers.dup)
+      end
+    end
+
+    private def self.restore_hooks(snapshot : HookSnapshot) : Nil
+      @@hooks_lock.synchronize do
+        @@query_handlers = snapshot.query.dup
+        @@query_event_handlers = snapshot.query_event.dup
+        @@checkout_handlers = snapshot.checkout.dup
+      end
+    end
+
+    # Clears all instrumentation and checkout handlers, and resets the
+    # environment-owned hook state (`NDetector`, `PermitGate`) so no armed
+    # component can be left without its hook. Used by specs to return the
+    # framework to a pristine state between examples.
     def self.clear_handlers! : Nil
-      @@query_handlers.clear
-      @@query_event_handlers.clear
-      @@checkout_handlers.clear
+      @@hooks_lock.synchronize do
+        @@query_handlers.clear
+        @@query_event_handlers.clear
+        @@checkout_handlers.clear
+      end
       NDetector.reset!
-    end
-
-    # Captures the three global handler registries. `spec_helper` takes a
-    # snapshot before every example and restores it after, so a spec file's
-    # registrations can never leak into later files.
-    def self.handlers_snapshot : Tuple(Array(Proc(String, Time::Span, Nil)), Array(Proc(QueryEvent, Nil)), Array(Proc(Proc(Nil), Nil)))
-      {@@query_handlers.dup, @@query_event_handlers.dup, @@checkout_handlers.dup}
-    end
-
-    # Restores a snapshot taken by `.handlers_snapshot`.
-    def self.restore_handlers(snapshot : Tuple(Array(Proc(String, Time::Span, Nil)), Array(Proc(QueryEvent, Nil)), Array(Proc(Proc(Nil), Nil)))) : Nil
-      @@query_handlers = snapshot[0].dup
-      @@query_event_handlers = snapshot[1].dup
-      @@checkout_handlers = snapshot[2].dup
-      NDetector.reset!
+      PermitGate.reset!
     end
 
     # SQL template cache health (hits/misses/evictions/size) from the active

@@ -29,6 +29,50 @@ describe Altair::Record::PermitGate do
     Altair::Record::PermitGate.enabled?.should be_true
   end
 
+  it "removes its hook when disarmed" do
+    Altair::Record::PermitGate.enable(2)
+    Altair::Record.hook_registered?(:checkout, id: :permit_gate).should be_true
+    Altair::Record.hook_count(:checkout).should eq(1)
+
+    Altair::Record::PermitGate.enable(0)
+    Altair::Record::PermitGate.enabled?.should be_false
+    Altair::Record.hook_registered?(:checkout, id: :permit_gate).should be_false
+    Altair::Record.checkout_hooks?.should be_false
+  end
+
+  it "keeps exactly one hook across repeated arm calls" do
+    Altair::Record::PermitGate.enable(2)
+    Altair::Record::PermitGate.enable(2)
+    Altair::Record::PermitGate.enable(3)
+
+    Altair::Record.hook_registered?(:checkout, id: :permit_gate).should be_true
+    Altair::Record.hook_count(:checkout).should eq(1)
+  end
+
+  it "leaves armed state and hook table consistent after clear_handlers!" do
+    Altair::Record::PermitGate.enable(1)
+    Altair::Record.clear_handlers!
+
+    Altair::Record::PermitGate.enabled?.should be_false
+    Altair::Record.hook_registered?(:checkout, id: :permit_gate).should be_false
+    Altair::Record.checkout_hooks?.should be_false
+
+    Altair::Record::PermitGate.enable(1)
+    Altair::Record.hook_count(:checkout).should eq(1)
+    Altair::Record.run_checkout_hooks { }.should be_nil
+  end
+
+  it "removes only its own hook across enable and disable cycles" do
+    Altair::Record.with_hooks(checkout: ->(run : Proc(Nil)) { run.call }) do
+      Altair::Record::PermitGate.enable(1)
+      Altair::Record.hook_count(:checkout).should eq(2)
+      Altair::Record::PermitGate.enable(0)
+      Altair::Record.hook_count(:checkout).should eq(1)
+      Altair::Record.hook_registered?(:checkout, id: :permit_gate).should be_false
+    end
+    Altair::Record.checkout_hooks?.should be_false
+  end
+
   it "caps concurrent acquisitions to the configured limit" do
     Altair::Record::PermitGate.enable(2)
     conn = Altair::Record.connection_for(SpecApp.instance)
@@ -43,7 +87,7 @@ describe Altair::Record::PermitGate do
       peak = 0
       done = Channel(Bool).new
       n = 8
-      Altair::Record.on_checkout do |run|
+      Altair::Record.with_hooks(checkout: ->(run : Proc(Nil)) {
         lock.synchronize do
           current += 1
           peak = current if current > peak
@@ -53,18 +97,18 @@ describe Altair::Record::PermitGate do
         ensure
           lock.synchronize { current -= 1 }
         end
-      end
-      n.times do
-        spawn do
-          conn.exec("INSERT INTO gates DEFAULT VALUES")
-        ensure
-          done.send(true)
+      }) do
+        n.times do
+          spawn do
+            conn.exec("INSERT INTO gates DEFAULT VALUES")
+          ensure
+            done.send(true)
+          end
         end
+        n.times { done.receive }
       end
-      n.times { done.receive }
       peak.should be <= 2
     ensure
-      Altair::Record.clear_handlers!
       conn.close
     end
   end

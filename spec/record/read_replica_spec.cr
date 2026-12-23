@@ -160,14 +160,14 @@ describe "read replicas" do
       end
 
       called = false
-      Altair::Record.on_checkout do |run|
+      Altair::Record.with_hooks(checkout: ->(run : Proc(Nil)) {
         called = true
         run.call
+      }) do
+        connection.replica_routed?.should be_true
+        ReplicaNote.all.to_a.size.should eq(0)
+        connection.query_one("SELECT count(*) FROM replica_notes") { |rs| rs.read(Int64) }.should eq(0)
       end
-
-      connection.replica_routed?.should be_true
-      ReplicaNote.all.to_a.size.should eq(0)
-      connection.query_one("SELECT count(*) FROM replica_notes") { |rs| rs.read(Int64) }.should eq(0)
       called.should be_true
     end
   end
@@ -200,11 +200,9 @@ describe "read replicas" do
       end
 
       called = false
-      Altair::Record.on_query do |_sql, _elapsed|
-        called = true
+      Altair::Record.with_hooks(query: ->(_sql : String, _elapsed : Time::Span) { called = true }) do
+        ReplicaNote.all.to_a.size.should eq(0)
       end
-
-      ReplicaNote.all.to_a.size.should eq(0)
       called.should be_true
     end
   end
@@ -228,16 +226,16 @@ describe "read replicas" do
   it "labels query events with their database target" do
     with_replica_app do |connection|
       events = [] of Altair::Record::QueryEvent
-      Altair::Record.on_query_event { |event| events << event }
+      Altair::Record.with_hooks(query_event: ->(event : Altair::Record::QueryEvent) { events << event }) do
+        ReplicaNote.all.to_a
+        events.last.target.should eq(Altair::Record::QueryEvent::Target::Replica)
 
-      ReplicaNote.all.to_a
-      events.last.target.should eq(Altair::Record::QueryEvent::Target::Replica)
+        connection.exec("INSERT INTO replica_notes (body) VALUES ('primary')")
+        events.last.target.should eq(Altair::Record::QueryEvent::Target::Primary)
 
-      connection.exec("INSERT INTO replica_notes (body) VALUES ('primary')")
-      events.last.target.should eq(Altair::Record::QueryEvent::Target::Primary)
-
-      ReplicaNote.all.on_primary.to_a
-      events.last.target.should eq(Altair::Record::QueryEvent::Target::Primary)
+        ReplicaNote.all.on_primary.to_a
+        events.last.target.should eq(Altair::Record::QueryEvent::Target::Primary)
+      end
     end
   end
 

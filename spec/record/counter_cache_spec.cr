@@ -68,11 +68,12 @@ describe "counter caches" do
     3.times { |n| BatchKid.create(human_id: human.id.not_nil!, name: "kid #{n}") }
     deletes = [] of String
     counter = 0
-    Altair::Record.on_query do |sql, _|
+    Altair::Record.with_hooks(query: ->(sql : String, _duration : Time::Span) {
       counter += 1
       deletes << sql if sql.lstrip.upcase.starts_with?("DELETE")
+    }) do
+      human.delete
     end
-    human.delete
     counter.should eq(2)
     deletes.size.should eq(2)
     BatchKid.all.to_a.should be_empty

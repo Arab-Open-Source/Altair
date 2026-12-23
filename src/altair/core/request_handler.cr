@@ -26,19 +26,28 @@ class Altair::Core::RequestHandler
       cache_size: @app.config.router_cache_size
     )
     @chain = build_chain
-    Altair::Record::NDetector.enable(Altair.env, @app.config.detect_n_plus_one?, @app.config.n_plus_one_threshold)
-    Altair::Record::PermitGate.enable(admission_limit, @app.config.db_admission_timeout)
+    Altair::Core::RequestHandler.arm_record_hooks(@app)
+  end
+
+  # Arms the environment-owned record hooks (N+1 detector and admission
+  # gate) from `app`'s current configuration and the active environment.
+  # Request handlers call this on construction; the spec harness calls it to
+  # re-establish pristine state after clearing the global hook registries.
+  def self.arm_record_hooks(app : Altair::Application) : Nil
+    Altair::Record::NDetector.enable(Altair.env, app.config.detect_n_plus_one?, app.config.n_plus_one_threshold)
+    Altair::Record::PermitGate.enable(admission_limit_for(app), app.config.db_admission_timeout)
+    nil
   end
 
   # The configured admission gate limit, clamped to the pool's maximum. A
   # gate wider than the pool caps nothing (the pool is the real limit), so
   # the documented behavior is to clamp rather than boot with a meaningless
   # bound.
-  private def admission_limit : Int32
-    configured = @app.config.db_max_active_queries
-    pool = @app.config.db_max_pool_size
+  def self.admission_limit_for(app : Altair::Application) : Int32
+    configured = app.config.db_max_active_queries
+    pool = app.config.db_max_pool_size
     if configured > 0 && pool > 0 && configured > pool
-      @app.config.logger.info do
+      app.config.logger.info do
         "clamping db_max_active_queries=#{configured} to db_max_pool_size=#{pool}"
       end
       pool
